@@ -138,6 +138,8 @@ things about `fill_session_activities`. They change this ADR in four places:
   what was logged stays seven days, and `hasSafetySignal` is true when either
   carries a flag. The logs behind those days are recorded as sources, which is
   provenance: nothing yet compares a fill's sources when it is accepted.
+  *Withdrawn 17 Dec 2026:* the log's flags were dropped (ADR-013, amended the same
+  day), so a fill is sent no flagged days and `hasSafetySignal` no longer exists.
 
 Two further things reach a fill that this ADR did not consider: the phase of
 the accepted roadmap its session's day falls in, as title, focus and dates, and

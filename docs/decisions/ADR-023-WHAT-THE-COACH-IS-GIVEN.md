@@ -101,6 +101,9 @@ than being cut silently.
     fill's sources when it is accepted, so correcting a flag away afterwards does not stop
     the suggestion built around it. That check does not exist for a fill at all yet and is
     its own backlog line.
+    *Withdrawn 17 Dec 2026:* the log's flags were dropped (ADR-013, amended the same
+    day), so a fill is sent no flagged days and records no log as a source for one. Its
+    2,600 bytes left the fill's total, which is now 52,850.
 16. The activity names of the neighbouring sessions, up to eight of sixty characters
     each, so "do not load the same thing hard on consecutive days" can be followed. No
     targets.

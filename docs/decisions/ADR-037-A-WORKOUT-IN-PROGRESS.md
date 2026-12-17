@@ -42,7 +42,8 @@ app: a browser loses the position once the screen locks.
 5. **Finishing opens the log steps filled in** with the time trained (pauses left out)
    and what was done: ticked sets collapsed into the log's groups, every other mode from
    its fields. "How did it go?" and "Anything off?" are still asked; the pain, illness and
-   fatigue question is never skipped.
+   fatigue question is never skipped. *Amended 17 Dec 2026:* "Anything off?" left the log
+   for every log (ADR-013, amended the same day); "How did it go?" is still asked.
 6. **`apply_live_workout_log` writes the log and removes the workout together.** It runs
    with the caller's rights, deletes the workout first and then calls
    `apply_completion_change('create', …)`. A second finish of the same workout waits for

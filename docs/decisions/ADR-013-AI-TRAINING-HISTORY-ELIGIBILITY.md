@@ -105,6 +105,17 @@ and the owner had the column dropped for good
 (`20261007083912_remove_completion_feeling`). Nothing replaces it and the bytes
 it freed are not allocated to anything else by this amendment.
 
+*Amended 17 Dec 2026:* the four signals are no longer sent, because they no
+longer exist. The log stopped asking "Anything off?", and the owner had
+`pain_reported`, `illness_reported`, `injury_reported` and
+`severe_fatigue_reported` dropped with their values
+(`20261217101359_remove_completion_signals`): one "severe fatigue" had held the
+coach back for four weeks. A symptom now reaches the coach only in the
+athlete's own words (a log note, a planning note, feedback, memory), where the
+shared safety rules still apply to it. The context's `hasSafetySignal` went
+with them, and with it the plan's and the fill's demand for a
+`safetyConsiderations` entry.
+
 *Clarified 25 Sep 2026 (A4bc):* a completion's `title` and `sport` are the
 log's own — what the owner called the training when logging it — falling back
 to the planned snapshot's for a log written before logs carried a name. It is
