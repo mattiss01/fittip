@@ -78,9 +78,6 @@ export async function buildOwnerRoadmapValidation(source: {
       missedPlannedSessions: [],
     },
     planCommitments: [],
-    // Nothing in a v3 roadmap depends on it (ADR-025): the validator demands no
-    // safety sentence, so an edit has none to keep.
-    hasSafetySignal: false,
     // Not the note itself: an edit produces no memory candidates, and the
     // validator only reads this to allow candidates that will not be present.
     planningNote: null,

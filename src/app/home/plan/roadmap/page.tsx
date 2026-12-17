@@ -5,12 +5,8 @@ import styles from "./roadmap.module.css";
 import homeStyles from "../../home.module.css";
 import { SubPageHeader } from "../sub-page-header";
 import { RoadmapScreen } from "@/components/roadmap/roadmap-screen";
-import { isoDateInTimezone, shiftIsoDate } from "@/lib/date/local-date";
+import { isoDateInTimezone } from "@/lib/date/local-date";
 import { selectActiveGoalContext } from "@/server/goals/goal-records";
-import {
-  CompletionAuthenticationError,
-  createCompletionLog,
-} from "@/server/repositories/completion-log-repository";
 import {
   createGoalRepository,
   GoalAuthenticationError,
@@ -32,8 +28,6 @@ import {
 } from "@/server/roadmap/roadmap-records";
 import { createGoalSuggestions } from "@/server/repositories/goal-suggestion-repository";
 import { roadmapReviewDue } from "@/server/roadmap/roadmap-reviews";
-import { hasRecentSafetySignal } from "@/server/roadmap/roadmap-safety";
-import { TRAINING_HISTORY_WINDOW_DAYS } from "@/server/training/training-history-context";
 
 export const dynamic = "force-dynamic";
 
@@ -75,10 +69,9 @@ export default async function RoadmapPage() {
 /**
  * One owner-scoped read pass.
  *
- * Five of the six reads are independent and are issued together. The sixth is
- * not: the completion window is bounded by the owner's own today, and today
- * comes from the confirmed time zone, so it waits for the profile rather than
- * guessing a window and correcting it afterwards.
+ * The first reads are independent and are issued together. The milestone
+ * marks and review date wait on the roadmap in force. The completion read that
+ * fed the safety notice went with the log's flags (owner, 17 Dec 2026).
  *
  * No read here needs a privilege the owner does not already have.
  * `roadmap_heads`, `roadmap_versions` and `roadmap_proposals` are read under
@@ -113,9 +106,9 @@ async function loadRoadmapState(): Promise<RoadmapScreenState> {
 
   // The owner's own calendar date where one is knowable. An unconfirmed zone
   // falls back to UTC rather than hiding the roadmap behind a zone prompt: a
-  // roadmap spans months, so the only thing the fallback can shift is which
-  // day the 8-week safety window ends on, and refusing to show an accepted
-  // roadmap over that would be the larger error.
+  // roadmap spans months, so the fallback can shift a review date by a day at
+  // most, and refusing to show an accepted roadmap over that would be the
+  // larger error.
   const today =
     profile?.timezoneName == null
       ? new Date().toISOString().slice(0, 10)
@@ -125,10 +118,7 @@ async function loadRoadmapState(): Promise<RoadmapScreenState> {
   // Two reads wait on the first pass, and not on each other. The marks are
   // those of the roadmap in force, and of no other: an earlier version's stay
   // stored and are not shown, as the version itself is not.
-  const [completions, reached, reviewedThrough] = await Promise.all([
-    createCompletionLog().then((log) =>
-      log.list(shiftIsoDate(today, -(TRAINING_HISTORY_WINDOW_DAYS - 1)), today),
-    ),
+  const [reached, reviewedThrough] = await Promise.all([
     current === null ? [] : roadmaps.listMilestoneMarks(current.id),
     current === null ? null : roadmaps.getReviewedThrough(current.id),
   ]);
@@ -180,7 +170,6 @@ async function loadRoadmapState(): Promise<RoadmapScreenState> {
     goals,
     otherGoalTitles,
     defaultEndDate: defaultRoadmapEndDate(today, goals),
-    hasSafetySignal: hasRecentSafetySignal(completions, today),
     regenerationsRemaining: regenerationSource
       ? Math.max(
           0,
@@ -200,8 +189,7 @@ function redirectOnAuthError(error: unknown): void {
   const authError =
     error instanceof RoadmapAuthenticationError ||
     error instanceof GoalAuthenticationError ||
-    error instanceof ProfileAuthenticationError ||
-    error instanceof CompletionAuthenticationError
+    error instanceof ProfileAuthenticationError
       ? error
       : null;
   if (authError === null) return;

@@ -110,10 +110,6 @@ describe("skipUnloggedSessionAction", () => {
         title: "Easy run",
         sport: "Running",
         activities: [],
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
       },
     });
     expect(revalidatePathMock).toHaveBeenCalledWith("/home", "layout");

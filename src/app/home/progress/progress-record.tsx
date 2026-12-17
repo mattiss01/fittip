@@ -2,10 +2,7 @@ import Link from "next/link";
 
 import styles from "./progress.module.css";
 
-import {
-  COMPLETION_SIGNAL_STAMPS,
-  type CompletionOutcome,
-} from "../log/log-action-state";
+import { type CompletionOutcome } from "../log/log-action-state";
 
 /**
  * One completion, reduced to what Progress draws. Both the month and the
@@ -46,10 +43,6 @@ export type ProgressCompletionView = {
    * detail page draws all of it and the month's card the first few (P1).
    */
   activities?: { position: number; name: string; detail: string | null }[];
-  pain: boolean;
-  illness: boolean;
-  injury: boolean;
-  severeFatigue: boolean;
 };
 
 const LONG_DAY = new Intl.DateTimeFormat("en-GB", {
@@ -81,10 +74,6 @@ export function RecordedFacts({
    */
   showDate?: boolean;
 }) {
-  const signals = COMPLETION_SIGNAL_STAMPS.filter(
-    ({ key }) => completion[key],
-  ).map(({ label }) => label);
-
   const facts = [
     showDate
       ? { term: "Logged for", value: shortDay(completion.actualLocalDate) }
@@ -139,11 +128,6 @@ export function RecordedFacts({
       )}
       {completion.note === null ? null : (
         <p className={styles.body}>{completion.note}</p>
-      )}
-      {signals.length === 0 ? null : (
-        <p className={styles.signals} data-progress-signals>
-          You reported: {signals.join(", ")}.
-        </p>
       )}
     </div>
   );

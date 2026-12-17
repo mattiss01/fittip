@@ -132,9 +132,8 @@ describe("Progress", () => {
     expect(within(entry).getByText("Effort 7 of 10")).toBeTruthy();
     // A log no longer carries how it felt (owner, 7 Oct 2026).
     expect(within(entry).queryByText("Felt")).toBeNull();
-    expect(
-      document.querySelector("[data-progress-signals]")?.textContent,
-    ).toContain("Pain");
+    // A log no longer carries flags (owner, 17 Dec 2026).
+    expect(document.querySelector("[data-progress-signals]")).toBeNull();
   });
 
   it("names unplanned training by the name it was logged under", async () => {
@@ -494,10 +493,6 @@ function completion() {
     timezoneName: TIMEZONE,
     durationMinutes: 42,
     perceivedEffort: 7,
-    painReported: true,
-    illnessReported: false,
-    injuryReported: false,
-    severeFatigueReported: false,
     plannedSnapshot: {
       localDate: today(),
       position: 0,

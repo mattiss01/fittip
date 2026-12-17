@@ -64,7 +64,6 @@ export function registerCompletionLogContract(
         actualLocalDate: day(0),
         durationMinutes: 58,
         perceivedEffort: 6,
-        painReported: false,
         revision: 0,
       });
       expect(stored?.plannedSnapshot).toMatchObject({

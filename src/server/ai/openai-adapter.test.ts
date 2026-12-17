@@ -109,7 +109,6 @@ function context(overrides: Partial<CoachAIContext> = {}): CoachAIContext {
       missedPlannedSessions: [],
     },
     planCommitments: [],
-    hasSafetySignal: false,
     planningNote: null,
     regenerationFeedback: null,
     previousProposal: null,

@@ -47,7 +47,7 @@ B2 and B3 have merged; B4 is the last step. All careful lane.
       settle with the owner first: which events notify (today's session, a coach
       proposal waiting, an unlogged session), where the schedule runs, and the wording;
       lock-screen text stays generic, with no health or coach content, and nothing nags
-      after a pain, illness or injury flag.
+      after the athlete reports pain, illness or injury.
 
 - [ ] **A free timer in the live workout.** Owner, 20 Nov 2026: a stopwatch the athlete
       opens when they want one, for a 2-minute plank or anything else, and moves out of
@@ -59,12 +59,17 @@ B2 and B3 have merged; B4 is the last step. All careful lane.
       which fights page scrolling less at 390px; and whether it stays running when the
       panel is closed. Build lane.
 
-- [ ] **Rethink "Anything off?" in the log — to talk through with the owner first.** Owner,
-      20 Nov 2026: the step should be thought about again. Today it cannot be passed by:
-      every log answers it with a signal or with "Nothing was off"
-      (`src/app/home/log/log-form.tsx`). What feels wrong is not yet said. The signals
-      feed the conservative pain, illness and fatigue behaviour, so changing what is asked
-      or whether it is required is a safety choice for the owner.
+- [ ] **Remove "Anything off?" from the log, and what hangs off it.** Careful lane,
+      `ticket/remove-anything-off`. Owner, 17 Dec 2026: one "severe fatigue" tap kept the
+      coach passive for four weeks. Outcome: the log ends on the step before, and no log
+      flag reaches the coach, the roadmap notice, Today or Progress. Decisions: the four
+      `completions.*_reported` columns are **dropped with their values** for every account
+      (destructive, confirmed today; the pre-migration backup is the only copy after,
+      and `backup:restore` on a schema without the columns skips them, so recovering
+      them needs a checkout from before the migration).
+      Pain or fatigue the athlete writes in a note or feedback still triggers the safety
+      rule for that request. Constraints: forward-only migration on the
+      `remove_completion_feeling` pattern; the write function refuses the old keys with 22023.
 
 **Activities in training.** The owner named this on 24 Sep 2026. A session can now hold
 activities and the editor writes them; what is left is everywhere else they should appear.
@@ -97,10 +102,6 @@ Ordered by dependency. A lane is named where it is not the build lane.
 
 **Coach and records.**
 
-- [ ] **A fill's targets can build on a painful session.** A result from a log flagged for
-      pain more than four weeks ago reaches a fill as plain numbers: ADR-023 decision 15
-      sends flags from the last four weeks only (review, 19 Nov 2026). Whether such a result
-      should be marked or left out is the owner's to say; careful lane.
 - [ ] **The plan coach does not see a recovery day.** Live run, 12 Nov 2026: Tom at All in
       was offered hard trainer intervals in place of Tuesday's easy ride, a day marked
       "Already a recovery day" (and his physio appointment). Since 17 Oct 2026 the coach
@@ -116,9 +117,8 @@ Ordered by dependency. A lane is named where it is not the build lane.
       add-on on a bike day should survive a fill is the owner's to say.
 
 - [ ] **A fill's sources are recorded and never checked.** A suggestion names the
-      logs, library entries and saved sessions it was built from, and since ADR-023
-      the logs whose flags it was sent. Nothing compares them, so a flag corrected
-      away, or a log edited, after the suggestion was made changes nothing in the
+      logs, library entries and saved sessions it was built from. Nothing compares
+      them, so a log edited after the suggestion was made changes nothing in the
       draft box. Not urgent (owner, 10 Oct 2026): the list passes through the editor
       before it is saved. The check cannot go in `decide_session_activity_proposal`,
       which runs after the session is saved (`session-activity-acceptance.ts`); it

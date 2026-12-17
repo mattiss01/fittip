@@ -201,9 +201,8 @@ describe("Today", () => {
     expect(within(card).queryByRole("link", { name: "Log results" })).toBe(
       null,
     );
-    expect(
-      document.querySelector("[data-today-signals]")?.textContent,
-    ).toContain("Pain");
+    // A log no longer carries flags (owner, 17 Dec 2026).
+    expect(document.querySelector("[data-today-signals]")).toBeNull();
   });
 
   it("marks a logged card by its outcome, never with a tick it did not earn", async () => {
@@ -576,10 +575,6 @@ function completion() {
     status: "partially_completed" as const,
     actualLocalDate: today(),
     timezoneName: TIMEZONE,
-    painReported: true,
-    illnessReported: false,
-    injuryReported: false,
-    severeFatigueReported: false,
     plannedSnapshot: null,
     revision: 0,
     replacedBy: null,

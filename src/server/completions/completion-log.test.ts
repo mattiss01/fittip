@@ -168,10 +168,6 @@ describe("completion log interface validation", () => {
         status: "completed",
         actualLocalDate: "2026-08-20",
         planSessionId: "75000000-0000-4000-8000-000000000002",
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         activities: [
           { position: 0, name: "Serve practice", sport: "Tennis", ...actual },
         ],

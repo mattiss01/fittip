@@ -403,12 +403,6 @@
   line-clamp: 2;
 }
 
-.entry .signals {
-  margin-top: 0.2rem;
-  padding: 0.4rem 0.65rem;
-  font-size: 0.82rem;
-}
-
 .entryLink {
   color: var(--ledger-ink);
   text-decoration: none;
@@ -529,16 +523,6 @@
   color: var(--ledger-ink);
   font-weight: 600;
   text-underline-offset: 0.2rem;
-}
-
-.signals {
-  margin: 0;
-  padding: 0.6rem 0.8rem;
-  border-radius: var(--radius-control);
-  background: #fff0e1;
-  color: #67311e;
-  font-size: 0.9rem;
-  line-height: 1.45;
 }
 
 .empty {

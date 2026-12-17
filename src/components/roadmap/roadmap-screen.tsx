@@ -101,14 +101,6 @@ export function RoadmapScreen({ state }: { state: RoadmapScreenState }) {
           the write it performs; see `roadmap-outcome.tsx`. */}
       <RoadmapOutcomeNotice />
 
-      {/* Server-owned and never model-authored. It states the limit of what
-          FitTip can do with a reported symptom; it does not assess one. */}
-      {state.hasSafetySignal ? (
-        <p className={styles.safetyNotice} data-roadmap-safety-notice>
-          {ROADMAP_COPY.safetyNotice}
-        </p>
-      ) : null}
-
       {state.openProposal !== null ? (
         <RoadmapProposalReview
           proposal={state.openProposal}

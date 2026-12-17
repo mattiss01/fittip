@@ -202,7 +202,6 @@ const athlete = {
             effort: 3,
             actual: [null, lift(3, 12, 0)],
             note: notes.note,
-            flags: { pain: true },
           };
         return {
           status: "completed",
@@ -213,7 +212,6 @@ const athlete = {
             lift(3, 12 + Math.min(n, 3), n > 7 ? 5 : 0),
           ],
           note: notes?.note,
-          flags: notes ? { pain: true } : undefined,
         };
       },
     },
@@ -280,7 +278,6 @@ const athlete = {
       minutes: 150,
       effort: 3,
       note: "Achilles fine during, a bit stiff next morning (2/10).",
-      flags: { pain: true },
       activities: [act("Hike", "Hiking", "run", run({ min: 150, dist: 9 }))],
     },
   ],

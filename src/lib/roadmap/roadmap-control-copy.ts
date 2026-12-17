@@ -335,8 +335,6 @@ export const ROADMAP_CONTROL_COPY = {
       "One of the goals is no longer active. Reload and edit again.",
     unsafe_content:
       "That wording cannot be saved. FitTip does not diagnose, prescribe, or call training safe.",
-    safety_requirement:
-      "You recorded a symptom recently, so the roadmap needs at least one note about how it holds load back.",
   },
 
   /**

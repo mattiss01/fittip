@@ -141,10 +141,6 @@ export type CoachAICompletionReference = {
   sport: string | null;
   durationMinutes: number | null;
   perceivedEffort: number | null;
-  painReported: boolean;
-  illnessReported: boolean;
-  injuryReported: boolean;
-  severeFatigueReported: boolean;
   /** Truncated before it leaves the boundary. See ADR-013 decision 4. */
   note: string | null;
   replacementDescription: string | null;
@@ -246,19 +242,6 @@ export type CoachAIRoadmapPhaseReference = {
   focus: string;
   startDate: string;
   endDate: string;
-};
-
-/**
- * ADR-023 decision 15: one day of the last 28 on which the athlete reported
- * something, as the date and which flags any log of that day set. Nothing
- * else of those logs travels: a fill's own history is seven days.
- */
-export type CoachAISafetyFlagReference = {
-  localDate: string;
-  painReported: boolean;
-  illnessReported: boolean;
-  injuryReported: boolean;
-  severeFatigueReported: boolean;
 };
 
 export type CoachAIWeekdayName =
@@ -488,11 +471,6 @@ export type CoachAIContext = {
    * operation. `roadmapPhase` is null when no accepted roadmap covers the day.
    */
   roadmapPhase?: CoachAIRoadmapPhaseReference | null;
-  recentSafetyFlags?: CoachAISafetyFlagReference[];
-  /** Flagged logs left out to fit, oldest first. */
-  recentSafetyFlagsWithheld?: number;
-  /** True when any eligible completion carries one of the four safety flags. */
-  hasSafetySignal: boolean;
   /**
    * ADR-035. What the coach already suggested and the athlete has not
    * accepted: still open, or rejected in the last 60 days. Sent only so it is

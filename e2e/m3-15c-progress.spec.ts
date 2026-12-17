@@ -96,7 +96,6 @@ test.describe("M3-15C progress", () => {
         outcome: "Completed",
         minutes: "42",
         effort: 7,
-        signals: ["I felt pain"],
         note: "Held the pace to the last rep.",
       });
       await expect(
@@ -134,7 +133,6 @@ test.describe("M3-15C progress", () => {
       await expect(
         planned.getByText("Held the pace to the last rep."),
       ).toBeVisible();
-      await expect(planned.getByText(/You reported: Pain/)).toBeVisible();
 
       // Unplanned training carries its own title and sport, never a placeholder.
       const unplanned = progressEntry(page, "Sunrise swim");
@@ -177,7 +175,6 @@ test.describe("M3-15C progress", () => {
       await expect(recorded.getByText("42 min")).toBeVisible();
       // The zone is stored with the log and not shown (owner, 1 Oct 2026).
       await expect(recorded.getByText(TIMEZONE)).toHaveCount(0);
-      await expect(recorded.getByText(/You reported: Pain/)).toBeVisible();
 
       const carbon = page.locator('[data-progress-sheet="planned"]');
       await expect(carbon.getByText("What was planned")).toBeVisible();

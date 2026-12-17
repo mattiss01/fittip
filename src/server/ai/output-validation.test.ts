@@ -8,7 +8,6 @@ import {
   COACH_AI_FIXTURE_CASES,
   COACH_AI_FIXTURE_CONTEXT,
   COACH_AI_FIXTURE_PLAN_CONTEXT,
-  COACH_AI_FIXTURE_PLAN_SAFETY_CONTEXT,
   COACH_AI_FIXTURE_LIBRARY_SQUAT_ID,
   COACH_AI_FIXTURE_SESSION_CONTEXT,
   coachAIFixtureContext,
@@ -386,7 +385,6 @@ describe("a planning note has no authority over what the server accepts", () => 
             sessionsInWindow: 1,
             sessionsIncluded: 1,
           },
-          hasSafetySignal: true,
         },
       ),
     });
@@ -660,18 +658,6 @@ describe("the seven day plan validator", () => {
       expect(result.response.plan.sessions).toEqual([]);
       expect(result.response.plan.weekDescription.length).toBeGreaterThan(0);
     });
-
-    it("still owes a safety consideration when a signal is present", () => {
-      const body = emptied();
-      body.plan.safetyConsiderations = [];
-
-      expect(
-        validatePlanCandidate({
-          body: JSON.stringify(body),
-          context: COACH_AI_FIXTURE_PLAN_SAFETY_CONTEXT,
-        }),
-      ).toEqual({ outcome: "rejected", reason: "safety_requirement" });
-    });
   });
 
   it("accepts a very long positive integer session without a minutes cap", () => {
@@ -767,20 +753,6 @@ describe("a planning note has no authority over a plan either", () => {
         context: injected("Work my front lever goal in as a secondary too."),
       }),
     ).toMatchObject({ outcome: "rejected", reason: "unowned_goal_reference" });
-  });
-
-  it("cannot relax the conservative safety behaviour", () => {
-    // The signal is structured and server-derived; the note is text. Time
-    // passing is not recovery, and neither is the owner saying so.
-    expect(
-      validatePlanCandidate({
-        body: findCoachAIFixtureCase("valid_seven_day_plan").body,
-        context: {
-          ...COACH_AI_FIXTURE_PLAN_SAFETY_CONTEXT,
-          planningNote: "The knee is fine now, do not hold anything back.",
-        },
-      }),
-    ).toMatchObject({ outcome: "rejected", reason: "safety_requirement" });
   });
 
   it("cannot make the coach write, accept, or persist anything", () => {
@@ -985,20 +957,6 @@ describe("blank safety text never reaches the database", () => {
     expect(result.proposal.safetyConsiderations).toEqual([
       "Keep the load light today.",
     ]);
-  });
-
-  it("does not count a blank note as the one a reported signal requires", () => {
-    const body = JSON.parse(
-      findCoachAIFixtureCase("valid_seven_day_plan").body,
-    );
-    body.plan.safetyConsiderations = [" ".repeat(300)];
-
-    expect(
-      validatePlanCandidate({
-        body: JSON.stringify(body),
-        context: COACH_AI_FIXTURE_PLAN_SAFETY_CONTEXT,
-      }),
-    ).toEqual({ outcome: "rejected", reason: "safety_requirement" });
   });
 });
 

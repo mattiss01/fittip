@@ -23,20 +23,6 @@
   margin-top: 1.25rem;
 }
 
-/* The static non-diagnostic copy. Server-owned, never model-authored, and
-   never editable, so it is set apart by its colour rather than read as part of
-   the content around it. */
-.safetyNotice {
-  margin: 0;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-control);
-  box-shadow: inset 4px 0 0 var(--roadmap-checkpoint);
-  background: #fff4ec;
-  color: #6d2f13;
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
 .card {
   padding: 1.25rem 1.1rem;
   background: var(--surface);

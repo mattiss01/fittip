@@ -271,7 +271,7 @@ describe("the production coaching context source", () => {
 
     it("keeps a log older than eight weeks out of the training history it hands on", async () => {
       // Read for last results (decision 18), but ADR-013's window is still
-      // what the history and the flags are drawn from. A log that old is a
+      // what the history is drawn from. A log that old is a
       // recorded source only if it supplied a result, through the session
       // detail's own sources.
       listCompletions.mockResolvedValue([
@@ -279,7 +279,6 @@ describe("the production coaching context source", () => {
         completion({
           id: "75000000-0000-4000-8000-0000000000aa",
           actualLocalDate: shift(TODAY, -100),
-          painReported: true,
         }),
       ]);
 
@@ -290,28 +289,21 @@ describe("the production coaching context source", () => {
       ).toEqual(["2026-08-03"]);
     });
 
-    it("records a log whose flag a fill is sent as a source, though it is older than a week", async () => {
-      const flaggedId = "75000000-0000-4000-8000-0000000000bb";
+    it("records no log older than a week as a fill's source (owner, 17 Dec 2026)", async () => {
       listCompletions.mockResolvedValue([
         completion(),
+        // Older than a week: neither sent nor a source. Until the log's flags
+        // were removed, a flagged one was both.
         completion({
-          id: flaggedId,
+          id: "75000000-0000-4000-8000-0000000000bb",
           actualLocalDate: shift(TODAY, -10),
-          painReported: true,
-        }),
-        // Unflagged and older than a week: neither sent nor a source.
-        completion({
-          id: "75000000-0000-4000-8000-0000000000cc",
-          actualLocalDate: shift(TODAY, -12),
         }),
       ]);
 
       const records = await fillSource().load(OWNER);
 
-      // What was sent is what is named, the flag's log included.
       expect(records.sources?.map((source) => source.recordId)).toEqual([
         "75000000-0000-4000-8000-000000000001",
-        flaggedId,
       ]);
     });
 
@@ -469,10 +461,6 @@ describe("the production coaching context source", () => {
         sport: "Running",
         durationMinutes: 58,
         perceivedEffort: 6,
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         note: "Legs came round after twenty minutes.",
         replacementDescription: null,
         activityNames: ["Easy running"],
@@ -951,10 +939,6 @@ function completion(overrides: Partial<Completion> = {}): Completion {
     durationMinutes: 58,
     perceivedEffort: 6,
     note: "Legs came round after twenty minutes.",
-    painReported: false,
-    illnessReported: false,
-    injuryReported: false,
-    severeFatigueReported: false,
     plannedSnapshot: {
       localDate: "2026-08-03",
       position: 0,

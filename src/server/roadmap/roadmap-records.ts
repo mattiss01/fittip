@@ -351,8 +351,6 @@ export type RoadmapScreenState = {
    */
   otherGoalTitles: Record<string, string>;
   defaultEndDate: string;
-  /** True when an eligible completion carries one of the four safety flags. */
-  hasSafetySignal: boolean;
   /** How many regenerations remain on the open proposal's horizon. */
   regenerationsRemaining: number;
 };
@@ -444,8 +442,6 @@ export const ROADMAP_COPY = {
   memoryPanelTitle: "Possible memory updates",
   memoryReviewLink: "Edit them in Memory",
   milestonePrefix: "Aim for by",
-  safetyNotice:
-    "FitTip cannot assess or diagnose symptoms. If symptoms are severe, sudden, or getting worse, stop the affected activity and contact a qualified health professional.",
   /**
    * The spine's own wordings, which were written in `roadmap-spine.tsx` until
    * M3-15F moved them here. All three are M3-02's and unchanged: the phase

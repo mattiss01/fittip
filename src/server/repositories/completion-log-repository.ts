@@ -42,8 +42,7 @@ type CompletionClient = SupabaseClient<Database> | ServerUserClient;
 const COMPLETION_COLUMNS = `
   id, plan_session_id, status, actual_local_date, timezone_name,
   actual_started_at, duration_minutes, perceived_effort, note,
-  replacement_description, pain_reported, illness_reported, injury_reported,
-  severe_fatigue_reported, planned_snapshot, title, sport, revision,
+  replacement_description, planned_snapshot, title, sport, revision,
   updated_at, replaced_by_completion_id,
   completion_activities (
     personal_activity_id, position, planned_position, name, sport,
@@ -360,10 +359,6 @@ function parseCompletion(
       completion.replacement_description === null ||
       typeof completion.replacement_description === "string"
     ) ||
-    typeof completion.pain_reported !== "boolean" ||
-    typeof completion.illness_reported !== "boolean" ||
-    typeof completion.injury_reported !== "boolean" ||
-    typeof completion.severe_fatigue_reported !== "boolean" ||
     !isInteger(completion.revision, 0) ||
     typeof completion.updated_at !== "string" ||
     // The link and the snapshot are two halves of one fact. Half of one would
@@ -402,10 +397,6 @@ function parseCompletion(
     ...(completion.replacement_description === null
       ? {}
       : { replacementDescription: completion.replacement_description }),
-    painReported: completion.pain_reported,
-    illnessReported: completion.illness_reported,
-    injuryReported: completion.injury_reported,
-    severeFatigueReported: completion.severe_fatigue_reported,
     plannedSnapshot:
       completion.planned_snapshot === null
         ? null

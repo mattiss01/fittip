@@ -273,10 +273,6 @@ function toCompletionView(completion: Completion): TodayCompletionView {
       name: activity.name,
       detail: describeMeasurement(activity.actualMeasurement ?? null),
     })),
-    pain: completion.painReported,
-    illness: completion.illnessReported,
-    injury: completion.injuryReported,
-    severeFatigue: completion.severeFatigueReported,
   };
 }
 

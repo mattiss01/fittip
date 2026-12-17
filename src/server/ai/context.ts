@@ -15,7 +15,6 @@ import {
 import type {
   CoachAIAlreadySuggested,
   CoachAIContext,
-  CoachAISafetyFlagReference,
   StoredRoadmap,
   CoachAIGoalReference,
   CoachAIMemoryReference,
@@ -44,10 +43,8 @@ import {
   type SessionDetailRecords,
 } from "@/server/session-detail/session-detail-context";
 import {
-  addDays,
   MAX_RECURRING_SESSIONS,
   selectTrainingHistoryContext,
-  type TrainingHistoryCompletion,
   type TrainingHistoryRecords,
 } from "@/server/training/training-history-context";
 
@@ -99,7 +96,6 @@ export type CoachAIContextSourceName =
   | "current_roadmap"
   | "roadmap_to_change"
   | "roadmap_phase"
-  | "recent_safety_flags"
   | "session_detail"
   | "whole_context";
 
@@ -218,12 +214,11 @@ export type CoachAIContextLimits = {
      */
     roadmapToChange: number;
     /**
-     * ADR-023 decisions 14 and 15, `fill_session_activities` only; zero for
+     * ADR-023 decision 14, `fill_session_activities` only; zero for
      * the others. The phase is one title, one focus and two dates, bounded by
-     * what a roadmap may store. The flags trim by count with the loss told.
+     * what a roadmap may store.
      */
     roadmapPhase: number;
-    recentSafetyFlags: number;
     /**
      * A7-2. Trims rather than denies, like the roadmap: every list inside it is
      * reduced to its share of `SESSION_DETAIL_BYTES` with the loss counted.
@@ -362,7 +357,6 @@ export const COACH_AI_CONTEXT_LIMITS = {
       // always fits. A change request sends this in place of the outline.
       roadmapToChange: 16_000,
       roadmapPhase: 0,
-      recentSafetyFlags: 0,
       sessionDetail: 0,
       // 33,700 until ADR-023, which added the athlete, the training setup and
       // 6,000 more for goals, with 100 for the two new keys. Then 3,000 more
@@ -483,7 +477,6 @@ export const COACH_AI_CONTEXT_LIMITS = {
       currentRoadmap: 0,
       roadmapToChange: 0,
       roadmapPhase: 0,
-      recentSafetyFlags: 0,
       sessionDetail: 0,
       // The sum of the parts (56,200) and 1,000 for the envelope (817 at its
       // largest), whose
@@ -517,7 +510,7 @@ export const COACH_AI_CONTEXT_LIMITS = {
   // no plan commitments, and training history is the last seven days only
   // (`trainingSelectionFor`). What it adds is `sessionDetail`, whose parts are
   // sized in `session-detail-context.ts`, and since ADR-023 the one roadmap
-  // phase its day falls in and the flagged days of the last four weeks.
+  // phase its day falls in.
   //
   // The owner's request note is bounded at 500 characters by the action, and
   // 1,600 bytes is what 500 characters can need at three bytes each (CJK) plus
@@ -554,20 +547,19 @@ export const COACH_AI_CONTEXT_LIMITS = {
       // An 80-character title and a 300-character focus at three bytes each,
       // with the dates and keys.
       roadmapPhase: 1_300,
-      // Twenty days of at most 123 bytes with their separators are 2,481.
-      recentSafetyFlags: 2_600,
       // 16,000 until ADR-023 decisions 16 and 17 gave the week 1,600 more and
       // the library 4,500 more; 22,100 until ADR-040 gave the session part
       // 4,000 more for the coach's note and each activity's reason.
       sessionDetail: 26_100,
-      // The sum of the parts (54,402) and about 1,000 for the envelope:
+      // The sum of the parts (51,802) and about 1,000 for the envelope:
       //
-      //   prefix 8,850 + wrapper 64 + context 55,450 = 64,364 characters
-      //   ceil(64,364 / 4) = 16,091  against maxInputTokens 20,000
+      //   prefix 8,850 + wrapper 64 + context 52,850 = 61,764 characters
+      //   ceil(61,764 / 4) = 15,441  against maxInputTokens 20,000
       //   (ADR-034). The prefix grew 100 with ADR-038's mode lines, 150 with
       //   the safety rule for a health condition (21 Oct 2026) and 400 with
-      //   ADR-040's lines on the coach's note.
-      total: 55_450,
+      //   ADR-040's lines on the coach's note. 55,450 until the log's flags
+      //   and their 2,600 bytes were removed (owner, 17 Dec 2026).
+      total: 52_850,
     },
   },
 } as const satisfies Record<CoachAIOperation, CoachAIContextLimits>;
@@ -891,10 +883,9 @@ export function buildCoachAIContext(
           )
         : null;
 
-  // ADR-023 decisions 14 and 15, for a fill only. The phase its session's
-  // day falls in, and the days of the last four weeks on which something was
-  // reported. The second is why a fill's seven days of history are no longer
-  // all it knows of a knee flagged ten days ago.
+  // ADR-023 decision 14, for a fill only: the phase its session's day falls
+  // in. Decision 15's four weeks of log flags went with the flags themselves
+  // (owner, 17 Dec 2026).
   const fillExtras =
     sessionDetailRecords === null
       ? null
@@ -905,12 +896,6 @@ export function buildCoachAIContext(
                 sessionDetailRecords.session.localDate,
               )
             : null,
-          ...toSafetyFlagReferences(
-            selectRecentSafetyFlagDays(
-              records.training.completions,
-              records.today,
-            ),
-          ),
         };
 
   // ADR-023: the outcome travels on a goal the athlete is working toward,
@@ -1014,13 +999,7 @@ export function buildCoachAIContext(
       ? {}
       : {
           roadmapPhase: fillExtras.roadmapPhase,
-          recentSafetyFlags: fillExtras.flags,
-          recentSafetyFlagsWithheld: fillExtras.withheld,
         }),
-    // A fill's own history is seven days; a flag from further back in the
-    // four weeks counts too (decision 15).
-    hasSafetySignal:
-      training.hasSafetySignal || (fillExtras?.flags.length ?? 0) > 0,
     // Keyed off the allocation, as the rules are: a fill gains no key.
     ...(limits.bytes.alreadySuggested > 0
       ? {
@@ -1071,7 +1050,6 @@ export function buildCoachAIContext(
     current_roadmap: jsonBytes(context.currentRoadmap),
     roadmap_to_change: jsonBytes(context.roadmapToChange),
     roadmap_phase: jsonBytes(context.roadmapPhase),
-    recent_safety_flags: jsonBytes(context.recentSafetyFlags),
     session_detail: jsonBytes(context.sessionDetail),
   };
 
@@ -1146,11 +1124,6 @@ export function buildCoachAIContext(
     "roadmap_to_change",
   );
   refuseOver(usage.roadmap_phase, limits.bytes.roadmapPhase, "roadmap_phase");
-  refuseOver(
-    usage.recent_safety_flags,
-    limits.bytes.recentSafetyFlags,
-    "recent_safety_flags",
-  );
   // The same class again: every list inside was already fitted to its share.
   refuseOver(
     usage.session_detail,
@@ -1185,78 +1158,6 @@ export function buildCoachAIContext(
             },
       sessionDetailSources: sessionDetailAssembly?.sources ?? [],
     },
-  };
-}
-
-/** How far back a fill is told of a reported flag (ADR-023 decision 15). */
-export const SESSION_DETAIL_SAFETY_FLAG_DAYS = 28;
-const MAX_RECENT_SAFETY_FLAGS = 20;
-const MAX_SAFETY_FLAG_LOGS_PER_DAY = 7;
-
-/**
- * The days of the last four weeks on which something was reported, newest
- * first, each with the logs that reported it. Trimmed by count with the loss
- * told: twenty flagged days in four weeks is already a picture.
- *
- * Shared with the context source, which records those logs as sources of the
- * proposal, by M3-08's exact-source rule: what was sent is what is named.
- * That is provenance. Nothing compares a fill's sources when it is accepted,
- * so correcting a flag away afterwards does not yet stop the suggestion built
- * around it; `NEXT.md` carries that.
- *
- * A day counts at most seven logs. The database stores 256 sources for one
- * suggestion, and twenty days of seven beside everything else a fill records
- * stays under it, so no request can be paid for and then fail to save.
- */
-export function selectRecentSafetyFlagDays(
-  completions: readonly TrainingHistoryCompletion[],
-  today: string,
-): {
-  days: { localDate: string; logs: TrainingHistoryCompletion[] }[];
-  withheld: number;
-} {
-  const since = addDays(today, -(SESSION_DETAIL_SAFETY_FLAG_DAYS - 1));
-  const byDay = new Map<string, TrainingHistoryCompletion[]>();
-  for (const entry of completions) {
-    if (
-      entry.localDate < since ||
-      entry.localDate > today ||
-      !(
-        entry.painReported ||
-        entry.illnessReported ||
-        entry.injuryReported ||
-        entry.severeFatigueReported
-      )
-    ) {
-      continue;
-    }
-    const logs = byDay.get(entry.localDate) ?? [];
-    if (logs.length < MAX_SAFETY_FLAG_LOGS_PER_DAY) {
-      byDay.set(entry.localDate, [...logs, entry]);
-    }
-  }
-  const days = [...byDay.entries()]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([localDate, logs]) => ({ localDate, logs }));
-  return {
-    days: days.slice(0, MAX_RECENT_SAFETY_FLAGS),
-    withheld: Math.max(0, days.length - MAX_RECENT_SAFETY_FLAGS),
-  };
-}
-
-/** One entry a day: the date, and each flag if any log of that day set it. */
-function toSafetyFlagReferences(
-  selection: ReturnType<typeof selectRecentSafetyFlagDays>,
-): { flags: CoachAISafetyFlagReference[]; withheld: number } {
-  return {
-    flags: selection.days.map(({ localDate, logs }) => ({
-      localDate,
-      painReported: logs.some((log) => log.painReported),
-      illnessReported: logs.some((log) => log.illnessReported),
-      injuryReported: logs.some((log) => log.injuryReported),
-      severeFatigueReported: logs.some((log) => log.severeFatigueReported),
-    })),
-    withheld: selection.withheld,
   };
 }
 

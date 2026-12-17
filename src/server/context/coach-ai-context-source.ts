@@ -6,7 +6,6 @@ import {
   ALREADY_SUGGESTED_REJECTED_DAYS,
   CoachAIContextBelowMinimumError,
   COACH_AI_CONTEXT_LIMITS,
-  selectRecentSafetyFlagDays,
   trainingSelectionFor,
   type CoachAIOwnedRecords,
 } from "@/server/ai/context";
@@ -408,28 +407,15 @@ export class OwnedRecordsCoachAIContextSource implements CoachAIContextSource {
       maxBytes: limits.bytes.trainingHistoryCompletions,
     });
 
-    // ADR-023 decision 15: a fill is also sent the day and the flags of logs
-    // up to four weeks back. Those logs are sources too, by the same
-    // selection assembly runs: what was sent is what is named.
-    const flagged =
-      this.#operation === "fill_session_activities"
-        ? selectRecentSafetyFlagDays(
-            training.completions,
-            training.today,
-          ).days.flatMap((day) => day.logs)
-        : [];
-
-    return [...new Set([...selection.includedCompletions, ...flagged])].map(
-      (entry) => {
-        const completion = byRecord.get(entry);
-        if (!completion) throw new CoachAIError("context_invalid");
-        return {
-          kind: "completion",
-          recordId: completion.id,
-          revisionNumber: completion.revision,
-        };
-      },
-    );
+    return selection.includedCompletions.map((entry) => {
+      const completion = byRecord.get(entry);
+      if (!completion) throw new CoachAIError("context_invalid");
+      return {
+        kind: "completion",
+        recordId: completion.id,
+        revisionNumber: completion.revision,
+      };
+    });
   }
 }
 
@@ -482,10 +468,6 @@ function toTrainingHistoryCompletion(
     sport: completion.sport ?? completion.plannedSnapshot?.sport ?? null,
     durationMinutes: completion.durationMinutes ?? null,
     perceivedEffort: completion.perceivedEffort ?? null,
-    painReported: completion.painReported,
-    illnessReported: completion.illnessReported,
-    injuryReported: completion.injuryReported,
-    severeFatigueReported: completion.severeFatigueReported,
     note: completion.note ?? null,
     replacementDescription: describeReplacement(completion),
     activityNames: completion.activities.map((activity) => activity.name),

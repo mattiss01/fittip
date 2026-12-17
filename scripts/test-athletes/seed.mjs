@@ -529,7 +529,6 @@ function sessionContent(session) {
  * appends activities that were not planned.
  */
 function completionInput({ sessionId, date, planned = [], log }, library) {
-  const flags = log.flags ?? {};
   const loggedActivities = [];
   if (log.status === "completed" || log.status === "partially_completed") {
     planned.forEach((activity, index) => {
@@ -560,10 +559,6 @@ function completionInput({ sessionId, date, planned = [], log }, library) {
     status: log.status,
     actualLocalDate: date,
     activities: loggedActivities,
-    painReported: flags.pain ?? false,
-    illnessReported: flags.illness ?? false,
-    injuryReported: flags.injury ?? false,
-    severeFatigueReported: flags.fatigue ?? false,
   };
   if (sessionId) input.planSessionId = sessionId;
   if (log.status === "unplanned") {

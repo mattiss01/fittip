@@ -474,10 +474,6 @@ function readFacts(formData: FormData): Record<string, unknown> {
     ...(replacement === undefined
       ? {}
       : { replacementDescription: replacement }),
-    painReported: readFlag(formData.get("painReported")),
-    illnessReported: readFlag(formData.get("illnessReported")),
-    injuryReported: readFlag(formData.get("injuryReported")),
-    severeFatigueReported: readFlag(formData.get("severeFatigueReported")),
   };
 }
 
@@ -527,10 +523,6 @@ function optionalNumber(formData: FormData, key: string) {
   const parsed = Number(value);
   if (!Number.isInteger(parsed)) throw new CompletionValidationError();
   return { [key]: parsed };
-}
-
-function readFlag(value: FormDataEntryValue | null): boolean {
-  return value === "true";
 }
 
 function readInteger(value: FormDataEntryValue | null): number {

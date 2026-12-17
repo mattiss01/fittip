@@ -81,13 +81,6 @@ export function synthesizeSessionActivitiesBody(
     summary:
       "An example list built from this session and your library by the built-in example coach. It is not real coaching.",
     activities,
-    ...(context.hasSafetySignal
-      ? {
-          safetyConsiderations: [
-            "Recent training recorded a signal, so nothing here raises load above what the session already held.",
-          ],
-        }
-      : {}),
   };
 
   return JSON.stringify({

@@ -15,10 +15,7 @@ import {
 } from "./record-counts";
 import { colourOf, type SportColour } from "./sport-colours";
 
-import {
-  COMPLETION_OUTCOME_LABELS,
-  COMPLETION_SIGNAL_STAMPS,
-} from "../log/log-action-state";
+import { COMPLETION_OUTCOME_LABELS } from "../log/log-action-state";
 import { mondayOf } from "../plan/plan-weeks";
 import { OutcomeMark } from "@/components/training/outcome-mark";
 import { shiftIsoDate } from "@/lib/date/local-date";
@@ -325,9 +322,6 @@ function Entry({
   /** Carries the sport's colour as `--sport`. */
   style: CSSProperties;
 }) {
-  const signals = COMPLETION_SIGNAL_STAMPS.filter(({ key }) => entry[key]).map(
-    ({ label }) => label,
-  );
   const activities = entry.activities ?? [];
   const named = activities.slice(0, ACTIVITIES_ON_A_CARD);
   const more = activities.length - named.length;
@@ -437,11 +431,6 @@ function Entry({
         )}
         {entry.note === null ? null : (
           <p className={styles.entryNote}>{entry.note}</p>
-        )}
-        {signals.length === 0 ? null : (
-          <p className={styles.signals} data-progress-signals>
-            You reported: {signals.join(", ")}.
-          </p>
         )}
       </div>
     </li>

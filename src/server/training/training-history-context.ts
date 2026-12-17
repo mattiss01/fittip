@@ -78,10 +78,6 @@ export type TrainingHistoryCompletion = {
   sport: string | null;
   durationMinutes: number | null;
   perceivedEffort: number | null;
-  painReported: boolean;
-  illnessReported: boolean;
-  injuryReported: boolean;
-  severeFatigueReported: boolean;
   note: string | null;
   replacementDescription: string | null;
   activityNames: string[];
@@ -156,7 +152,6 @@ export type TrainingHistorySelection = {
   history: CoachAITrainingHistory;
   planCommitments: CoachAIPlanCommitmentReference[];
   recurringSessions: CoachAIRecurringSessionReference[];
-  hasSafetySignal: boolean;
   /**
    * The input records this selection actually transmitted, in the order it
    * transmitted them. They are the very objects the caller passed in, so a
@@ -422,16 +417,6 @@ export function selectTrainingHistoryContext(
     },
     planCommitments: commitments,
     recurringSessions,
-    // Decision 7 of M3-02: the flag is reported, never classified. Nothing here
-    // infers severity, recovery, or elapsed-time clearance, because the model
-    // holds no reliable structured state for any of those.
-    hasSafetySignal: included.some(
-      (entry) =>
-        entry.painReported ||
-        entry.illnessReported ||
-        entry.injuryReported ||
-        entry.severeFatigueReported,
-    ),
   };
 }
 
@@ -449,10 +434,6 @@ function toCompletionReference(
     sport: entry.sport,
     durationMinutes: entry.durationMinutes,
     perceivedEffort: entry.perceivedEffort,
-    painReported: entry.painReported,
-    illnessReported: entry.illnessReported,
-    injuryReported: entry.injuryReported,
-    severeFatigueReported: entry.severeFatigueReported,
     note: truncate(entry.note, COMPLETION_NOTE_MAX_LENGTH),
     replacementDescription: truncate(
       entry.replacementDescription,

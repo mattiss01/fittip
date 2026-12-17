@@ -100,10 +100,6 @@ export async function skipUnloggedSessionAction(
         title: session.title,
         sport: session.sport,
         activities: [],
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
       },
     });
     // The reminder, the Today dot, and the Plan and Progress that show the

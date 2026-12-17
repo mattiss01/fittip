@@ -57,7 +57,7 @@ describe("one completion", () => {
     expect(within(recorded).getByText("42 min")).toBeTruthy();
     // The zone is stored with the log and not shown (owner, 1 Oct 2026).
     expect(within(recorded).queryByText(TIMEZONE)).toBeNull();
-    expect(within(recorded).getByText(/You reported: Pain/)).toBeTruthy();
+    expect(within(recorded).queryByText(/You reported/)).toBeNull();
 
     const planned = document.querySelector(
       '[data-progress-sheet="planned"]',
@@ -260,10 +260,6 @@ function completion() {
     durationMinutes: 42,
     perceivedEffort: 7,
     note: "Held the pace to the last rep.",
-    painReported: true,
-    illnessReported: false,
-    injuryReported: false,
-    severeFatigueReported: false,
     plannedSnapshot: {
       localDate: "2026-08-03",
       position: 0,

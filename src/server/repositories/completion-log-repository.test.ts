@@ -56,10 +56,6 @@ function storedRow(overrides: Record<string, unknown> = {}) {
     perceived_effort: 6,
     note: null,
     replacement_description: null,
-    pain_reported: false,
-    illness_reported: false,
-    injury_reported: false,
-    severe_fatigue_reported: false,
     planned_snapshot: PLANNED_SNAPSHOT,
     title: "Aerobic run in the rain",
     sport: "Running",
@@ -109,10 +105,6 @@ describe("PostgresCompletionLogAdapter", () => {
         planSessionId: SESSION_ID,
         status: "completed",
         actualLocalDate: "2026-08-20",
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         activities: [],
       },
     });
@@ -176,10 +168,6 @@ describe("PostgresCompletionLogAdapter", () => {
         completion: {
           status: "skipped" as const,
           actualLocalDate: "2026-08-20",
-          painReported: false,
-          illnessReported: false,
-          injuryReported: false,
-          severeFatigueReported: false,
         },
       };
       await expect(adapter.applyChange(change)).rejects.toThrow(ErrorType);
@@ -222,10 +210,6 @@ describe("PostgresCompletionLogAdapter", () => {
         actualStartedAt: "2026-08-20T06:30:00.000Z",
         durationMinutes: 58,
         perceivedEffort: 6,
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         title: "Aerobic run in the rain",
         sport: "Running",
         replacedBy: null,

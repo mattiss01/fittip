@@ -443,24 +443,6 @@
   resize: vertical;
 }
 
-.signals {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0.9rem;
-  border: 1px solid var(--ledger-rule);
-  background: var(--ledger-wash);
-}
-
-.signals > legend {
-  margin-left: 0.4rem;
-  padding: 0 0.35rem;
-  color: var(--ledger-ink);
-  font: 500 0.64rem var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .checkField {
   min-height: 2.75rem;
   display: flex;
@@ -625,20 +607,6 @@
 }
 
 /* Static, non-diagnostic, and shown wherever the owner reports a signal. */
-.safety {
-  margin: 0.25rem 0 0;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-control);
-  box-shadow: inset 4px 0 0 var(--ember);
-  background: #fff4ec;
-  color: #6b3117;
-  font-family: var(--font-sans);
-  font-size: 0.84rem;
-  font-weight: 400;
-  letter-spacing: normal;
-  line-height: 1.45;
-  text-transform: none;
-}
 
 .actions {
   display: grid;
