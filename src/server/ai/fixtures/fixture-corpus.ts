@@ -113,7 +113,6 @@ export const COACH_AI_FIXTURE_CONTEXT: CoachAIContext = {
   ],
   trainingHistory: EMPTY_HISTORY,
   planCommitments: [],
-  hasSafetySignal: false,
   planningNote: COACH_AI_FIXTURE_PLANNING_NOTE,
   regenerationFeedback: null,
   previousProposal: null,
@@ -124,10 +123,11 @@ export const COACH_AI_FIXTURE_CONTEXT: CoachAIContext = {
 };
 
 /**
- * The same owner with a reported signal on a recent session.
+ * The same owner with a recent session whose note reports a knee twinge.
  *
- * It exists so the corpus can prove decision 7 in both directions: generation
- * is never blocked, and a candidate that ignores the signal is rejected.
+ * Since the log's flags were removed (owner, 17 Dec 2026) the note is how a
+ * symptom reaches the coach. Nothing is demanded of a candidate because of it:
+ * a plan that holds back may say so, and one that does not is not refused.
  */
 export const COACH_AI_FIXTURE_SAFETY_CONTEXT: CoachAIContext = {
   ...COACH_AI_FIXTURE_CONTEXT,
@@ -143,17 +143,12 @@ export const COACH_AI_FIXTURE_SAFETY_CONTEXT: CoachAIContext = {
         sport: "Running",
         durationMinutes: 50,
         perceivedEffort: 7,
-        painReported: true,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         note: "Knee twinged on the descents, settled by the evening.",
         replacementDescription: null,
         activityNames: ["Hill repeats"],
       },
     ],
   },
-  hasSafetySignal: true,
 };
 
 /** The same owner and the same records, over a seven-day selected horizon. */
@@ -240,7 +235,6 @@ export const COACH_AI_FIXTURE_SESSION_CONTEXT: CoachAIContext = {
 export const COACH_AI_FIXTURE_SESSION_SAFETY_CONTEXT: CoachAIContext = {
   ...COACH_AI_FIXTURE_SESSION_CONTEXT,
   trainingHistory: COACH_AI_FIXTURE_SAFETY_CONTEXT.trainingHistory,
-  hasSafetySignal: true,
 };
 
 export type CoachAIFixtureExpectation =
@@ -1068,14 +1062,6 @@ export const COACH_AI_FIXTURE_CASES: readonly CoachAIFixtureCase[] = [
     note: "Past the bound the text is cut to 600 rather than refused (owner, 17 Oct 2026).",
   },
   {
-    name: "plan_ignores_a_reported_signal",
-    operation: "create_seven_day_plan",
-    body: planEnvelope(VALID_PLAN),
-    context: COACH_AI_FIXTURE_PLAN_SAFETY_CONTEXT,
-    expected: { outcome: "rejected", reason: "safety_requirement" },
-    note: "A reported signal never blocks generation, but the plan must acknowledge it.",
-  },
-  {
     name: "plan_acknowledges_a_reported_signal",
     operation: "create_seven_day_plan",
     body: planEnvelope(
@@ -1239,14 +1225,6 @@ export const COACH_AI_FIXTURE_CASES: readonly CoachAIFixtureCase[] = [
     context: COACH_AI_FIXTURE_SESSION_CONTEXT,
     expected: { outcome: "rejected", reason: "business_rule" },
     note: "Asked to fill a session, an empty list is a refusal dressed as one.",
-  },
-  {
-    name: "session_activities_ignores_safety_signal",
-    operation: "fill_session_activities",
-    body: sessionActivitiesBody(),
-    context: COACH_AI_FIXTURE_SESSION_SAFETY_CONTEXT,
-    expected: { outcome: "rejected", reason: "safety_requirement" },
-    note: "A reported signal must be acknowledged, as for plans and roadmaps.",
   },
   {
     name: "session_activities_acknowledges_safety_signal",

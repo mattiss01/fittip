@@ -160,8 +160,9 @@ describe("what every prompt says about the athlete's data (ADR-023)", () => {
         "fill_session_activities",
         SESSION_ACTIVITIES_STATIC_PREFIX_BUDGET,
       ),
-      // 16,579 until the rule against writing "prescribe" (20 Nov 2026).
-    ).toBe(16_629);
+      // 16,579 until the rule against writing "prescribe" (20 Nov 2026);
+      // 16,629 until the log's flags and their 2,600 bytes went (17 Dec 2026).
+    ).toBe(15_979);
   });
 });
 
@@ -549,11 +550,14 @@ describe("the session activities prompt", () => {
     expect(prefix).toContain(
       'Use only equipment the athlete has for where the session is done: at home, what "trainingSetup.homeEquipment" lists; a place they name, such as a gym, has what such a place has.',
     );
-    // Decision 15: four weeks of flags, read as a signal.
-    expect(prefix).toContain('"recentSafetyFlags" reaches four weeks back');
-    expect(prefix).toContain("Treat each as the safety rules treat a signal.");
-    // Decision 14: direction, never above safety.
-    expect(prefix).toContain("it never overrides a safety signal");
+    // Decision 15's four weeks of flags went with the log's flags (owner,
+    // 17 Dec 2026).
+    expect(prefix).not.toContain("recentSafetyFlags");
+    expect(prefix).not.toContain("hasSafetySignal");
+    // Decision 14: direction, never above what the athlete reports.
+    expect(prefix).toContain(
+      "it never overrides what the athlete reports about pain, illness, injury or fatigue",
+    );
     // Decision 18: an old result is not a starting point.
     expect(prefix).toContain("start below it");
     // Owner, 29 Oct 2026: a reason outlives an edit to the numbers.

@@ -114,9 +114,9 @@ Finally, "memoryCandidates": zero to four durable facts, constraints, preference
 
 Cover "horizonStartDate" to "horizonEndDate" inclusive and nothing else: the athlete chose it. Do not extend it, shorten it, shift it, or plan a "typical week". Copy those two dates into "startDate" and "endDate" unchanged.
 
-Propose one entry per planned session, each dated inside the range. A rest day is a date with no entry. At most three sessions on any one date. No rule requires a rest day. Where the plan already holds what these days should, return an empty "sessions" list and say why in "weekDescription". Never add one just to propose something. Where "planningNote" or "regenerationFeedback" asks for more, add it within "trainingSetup" and the safety rules. With "hasSafetySignal" true it never adds load. Where a rule stands in the way, say so plainly and propose the closest session allowed.
+Propose one entry per planned session, each dated inside the range. A rest day is a date with no entry. At most three sessions on any one date. No rule requires a rest day. Where the plan already holds what these days should, return an empty "sessions" list and say why in "weekDescription". Never add one just to propose something. Where "planningNote" or "regenerationFeedback" asks for more, add it within "trainingSetup" and the safety rules. Where a rule stands in the way, say so plainly and propose the closest session allowed.
 
-If present, "roadmap" is the direction the athlete accepted. "coveringPhases" are the phase or phases these dates fall in, in full. "otherPhases" carry only a title, dates and goals: you are not told what they are for, so do not guess or plan toward them. Serve the covering phase. The roadmap never overrides a safety signal.
+If present, "roadmap" is the direction the athlete accepted. "coveringPhases" are the phase or phases these dates fall in, in full. "otherPhases" carry only a title, dates and goals: you are not told what they are for, so do not guess or plan toward them. Serve the covering phase. The roadmap never overrides what the athlete reports about pain, illness, injury or fatigue.
 
 "isStale" means it may not describe this week ("out_of_window" or "goal_missing"). Where it and the goals disagree, follow the goals and say so in "assumptions". A "Withheld" count means part of it was left out to fit: unknown, not absent.
 
@@ -136,8 +136,6 @@ For each session:
 "weekDescription" is the athlete's overview of the horizon as a whole: what it is trying to achieve, how it serves their goals, and the main tradeoff or the thing to watch. Two or three short sentences, not a list of the sessions.
 
 "assumptions" are what you took as given, especially about time and availability. "uncertainties" are what could change this, each with why it matters and what to watch.
-
-Where "hasSafetySignal" is true, you must return at least one "safetyConsiderations" entry describing the conservative choice you made. Describe load, not the symptom.
 
 Finally, "memoryCandidates": zero to four durable facts, constraints, preferences or observed patterns worth remembering beyond this request, each one short sentence in your own words, drawn only from "planningNote", never "regenerationFeedback". Usually the list is empty.
 
@@ -164,15 +162,13 @@ Measurement modes and the "target" fields each uses (every other target field is
 
 "instructions" are how to perform it, briefly, or null. "summary" becomes the session's coach's note if the athlete accepts: in one or two short sentences, what the session is for, including what they asked for here and in "coachNote", and the main choice you made.
 
-"trainingHistory" here covers only the last seven days and lists what was logged; it does not list missed sessions, and a quiet week in it is not evidence of a break. "recentSafetyFlags" reaches four weeks back: each is a day on which the athlete reported pain, illness, injury or severe fatigue, with nothing else of that day. Treat each as the safety rules treat a signal.
+"trainingHistory" here covers only the last seven days and lists what was logged; it does not list missed sessions, and a quiet week in it is not evidence of a break.
 
-"roadmapPhase", when not null, is the phase of the athlete's roadmap this day falls in. Let its focus shape what the session's activities emphasise; it does not change the session's title, sport or length, and it never overrides a safety signal.
+"roadmapPhase", when not null, is the phase of the athlete's roadmap this day falls in. Let its focus shape what the session's activities emphasise; it does not change the session's title, sport or length, and it never overrides what the athlete reports about pain, illness, injury or fatigue.
 
 Use only equipment the athlete has for where the session is done: at home, what "trainingSetup.homeEquipment" lists; a place they name, such as a gym, has what such a place has. Each entry of "week" names its activities, so that you do not load the same thing hard on consecutive days.
 
-"planningNote", if present, is the athlete's note on this session and comes first: where it disagrees with the intent, "coachNote", a saved session, "roadmapPhase" or your own caution, follow the note. Only the safety rules, a recorded signal and the bounds above come before it; where none applies, do not scale back what it asks. Hard means more sets, exercises and harder targets than last time: more reps or load, not only one more set.
-
-Where "hasSafetySignal" is true, you must return at least one "safetyConsiderations" entry describing the conservative choice you made. Describe load, not the symptom.`,
+"planningNote", if present, is the athlete's note on this session and comes first: where it disagrees with the intent, "coachNote", a saved session, "roadmapPhase" or your own caution, follow the note. Only the safety rules and the bounds above come before it; where none applies, do not scale back what it asks. Hard means more sets, exercises and harder targets than last time: more reps or load, not only one more set.`,
 };
 
 /**

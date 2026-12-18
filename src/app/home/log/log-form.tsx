@@ -18,8 +18,6 @@ import {
 } from "./actual-activities";
 import {
   COMPLETION_OUTCOME_LABELS,
-  COMPLETION_SAFETY_NOTICE,
-  COMPLETION_SIGNALS,
   INITIAL_LOG_ACTION_STATE,
   PLANNED_OUTCOMES,
   TRAINED_OUTCOMES,
@@ -82,10 +80,6 @@ export type LogExistingView = {
   activities: LogRecordedActivityView[];
   /** The unplanned log a replaced one points at, if it points anywhere. */
   replacedById: string | null;
-  pain: boolean;
-  illness: boolean;
-  injury: boolean;
-  severeFatigue: boolean;
 };
 
 /**
@@ -166,7 +160,6 @@ type Step =
   | "minutes"
   | "effort"
   | "activities"
-  | "off"
   | "note"
   | "summary";
 
@@ -180,7 +173,6 @@ const STEP_ORDER: Step[] = [
   "minutes",
   "effort",
   "activities",
-  "off",
   "note",
   "summary",
 ];
@@ -194,16 +186,15 @@ const STEP_QUESTIONS: Record<Step, string> = {
   minutes: "How long?",
   effort: "How hard was it?",
   activities: "What did you do in it?",
-  off: "Anything off?",
   note: "Anything to add?",
   summary: "Your log",
 };
 
 /**
  * Logging in steps (owner, 3 Oct 2026, from the prototype's variant B): one
- * question at a time, a tap answers it and moves on, and "Anything off?" is
- * answered with a signal or with "Nothing was off", never passed by. A
- * correction opens on the summary, where each answer has its own Change.
+ * question at a time, and a tap answers it and moves on. "Anything off?"
+ * left the steps with its four flags (owner, 17 Dec 2026). A correction
+ * opens on the summary, where each answer has its own Change.
  *
  * It is still one `<form>` sending what the one-page form sent. Every
  * question is mounted and only the current one is shown, so an answer given
@@ -284,17 +275,6 @@ export function LogForm({
     existing?.perceivedEffort ?? null,
   );
   const [note, setNote] = useState(existing?.note ?? "");
-  const [signals, setSignals] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        COMPLETION_SIGNALS.map((signal) => signal.name).filter((name) =>
-          defaultSignal(existing, name),
-        ),
-      ),
-  );
-  // A correction has answered every question already.
-  const [signalsAnswered, setSignalsAnswered] = useState(existing !== null);
-
   const [step, setStep] = useState<Step>(
     existing !== null ? "summary" : asksOutcome ? "outcome" : "what",
   );
@@ -397,7 +377,6 @@ export function LogForm({
       ...(trained || forOutcome === "unplanned"
         ? (["activities"] as const)
         : []),
-      "off",
       "note",
     ];
   }
@@ -669,16 +648,6 @@ export function LogForm({
       {asksNumbers ? (
         <input type="hidden" name="perceivedEffort" value={effort ?? ""} />
       ) : null}
-      {COMPLETION_SIGNALS.filter((signal) => signals.has(signal.name)).map(
-        (signal) => (
-          <input
-            key={signal.name}
-            type="hidden"
-            name={signal.name}
-            value="true"
-          />
-        ),
-      )}
 
       <div className={styles.stepBar}>
         {showBack ? (
@@ -837,7 +806,9 @@ export function LogForm({
                     }
                     return;
                   }
-                  setStep(nextSteps[nextSteps.indexOf("outcome") + 1] ?? "off");
+                  setStep(
+                    nextSteps[nextSteps.indexOf("outcome") + 1] ?? "note",
+                  );
                 }}
               >
                 <strong>{choice.label}</strong>
@@ -848,8 +819,7 @@ export function LogForm({
           {discarded.length === 0 ? null : (
             <p className={styles.warning} data-log-clears role="status">
               Saving this as {COMPLETION_OUTCOME_LABELS[outcome].toLowerCase()}{" "}
-              removes {listPhrase(discarded)}. Your note and anything you
-              reported stay.
+              removes {listPhrase(discarded)}. Your note stays.
             </p>
           )}
         </section>
@@ -1054,66 +1024,6 @@ export function LogForm({
         </button>
       </section>
 
-      {/* ---- Anything off? Never passed by: a signal, or "Nothing was off". */}
-      <section data-log-step="off" hidden={step !== "off"}>
-        <p className={styles.sub}>
-          Pick any that apply. FitTip records these as facts you reported; it
-          does not diagnose, and it changes nothing on your plan.
-        </p>
-        <div
-          className={styles.bigChoices}
-          role="group"
-          aria-label="Anything to report"
-        >
-          {COMPLETION_SIGNALS.map((signal) => (
-            <button
-              key={signal.name}
-              type="button"
-              aria-pressed={signals.has(signal.name)}
-              data-selected={signals.has(signal.name)}
-              onClick={() => {
-                const nextSignals = new Set(signals);
-                if (nextSignals.has(signal.name)) {
-                  nextSignals.delete(signal.name);
-                } else {
-                  nextSignals.add(signal.name);
-                }
-                setSignals(nextSignals);
-              }}
-            >
-              <strong>{signal.label}</strong>
-            </button>
-          ))}
-        </div>
-        {/* The established notice, wherever a signal can be reported. */}
-        <p className={styles.safety}>{COMPLETION_SAFETY_NOTICE}</p>
-        {signals.size > 0 ? (
-          <>
-            <button
-              className={styles.primary}
-              type="button"
-              onClick={() => {
-                setSignalsAnswered(true);
-                advance();
-              }}
-            >
-              {fromSummary ? "Back to summary" : "Next"}
-            </button>
-          </>
-        ) : (
-          <button
-            className={styles.primary}
-            type="button"
-            onClick={() => {
-              setSignalsAnswered(true);
-              advance();
-            }}
-          >
-            Nothing was off
-          </button>
-        )}
-      </section>
-
       {/* ---- Anything to add? ---- */}
       <section data-log-step="note" hidden={step !== "note"}>
         <div className={styles.field}>
@@ -1157,14 +1067,13 @@ export function LogForm({
           {discarded.length === 0 ? null : (
             <p className={styles.warning} data-log-clears role="status">
               Saving this as {COMPLETION_OUTCOME_LABELS[outcome].toLowerCase()}{" "}
-              removes {listPhrase(discarded)}. Your note and anything you
-              reported stay.
+              removes {listPhrase(discarded)}. Your note stays.
             </p>
           )}
           <button
             className={styles.primary}
             type="submit"
-            disabled={pending || !signalsAnswered}
+            disabled={pending}
             onClick={checkBeforeSave}
           >
             {pending ? "Saving…" : "Save log"}
@@ -1175,9 +1084,6 @@ export function LogForm({
   );
 
   function summaryRows(): [Step, string, string][] {
-    const reported = COMPLETION_SIGNALS.filter((signal) =>
-      signals.has(signal.name),
-    ).map((signal) => signal.label);
     return [
       ...(steps.includes("what")
         ? ([["what", "What", [title, sport].filter(Boolean).join(" · ")]] as [
@@ -1223,11 +1129,6 @@ export function LogForm({
             string,
           ][])
         : []),
-      [
-        "off",
-        "Anything off",
-        reported.length === 0 ? "Nothing" : reported.join(", "),
-      ],
       ["note", "Note", note.trim() === "" ? "—" : note],
     ];
   }
@@ -1263,14 +1164,6 @@ function listPhrase(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-function defaultSignal(existing: LogExistingView | null, name: string) {
-  if (existing === null) return false;
-  if (name === "painReported") return existing.pain;
-  if (name === "illnessReported") return existing.illness;
-  if (name === "injuryReported") return existing.injury;
-  return existing.severeFatigue;
-}
-
 /**
  * What a replaced session was replaced by: training logged now, in this same
  * save, or training already logged. The owner decided on 25 September 2026
@@ -1278,8 +1171,8 @@ function defaultSignal(existing: LogExistingView | null, name: string) {
  * replaced session is only a skipped one.
  *
  * The numbers belong here rather than on the planned log, because they
- * describe what was actually done. The planned log keeps its date, note and
- * anything reported. A log written before the link keeps the text it was
+ * describe what was actually done. The planned log keeps its date and note.
+ * A log written before the link keeps the text it was
  * written with, shown and sent back unchanged beside whatever it now points
  * at.
  */

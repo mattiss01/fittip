@@ -431,16 +431,6 @@
   font-weight: 600;
 }
 
-.signals {
-  margin: 0;
-  padding: 0.6rem 0.8rem;
-  border-radius: var(--radius-control);
-  background: #fff0e1;
-  color: #67311e;
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
 .receiptActions {
   display: flex;
   flex-wrap: wrap;

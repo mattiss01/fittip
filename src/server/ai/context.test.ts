@@ -4,7 +4,6 @@ import {
   buildCoachAIContext,
   dropAlreadySuggested,
   selectAlreadySuggested,
-  selectRecentSafetyFlagDays,
   byteLength,
   COACH_AI_CONTEXT_LIMITS,
   CoachAIContextBelowMinimumError,
@@ -596,10 +595,6 @@ describe("the per-source context allocation", () => {
       sport: "s".repeat(80),
       durationMinutes: 90,
       perceivedEffort: 7,
-      painReported: false,
-      illnessReported: false,
-      injuryReported: false,
-      severeFatigueReported: false,
       note: "n".repeat(400),
       replacementDescription: null,
       activityNames: ["a".repeat(120)],
@@ -639,10 +634,6 @@ describe("the per-source context allocation", () => {
       sport: "Running",
       durationMinutes: 45,
       perceivedEffort: 4,
-      painReported: false,
-      illnessReported: false,
-      injuryReported: false,
-      severeFatigueReported: false,
       note: null,
       replacementDescription: null,
       activityNames: ["Easy run"],
@@ -681,10 +672,6 @@ describe("the per-source context allocation", () => {
             sport: "Running",
             durationMinutes: 120,
             perceivedEffort: 6,
-            painReported: true,
-            illnessReported: false,
-            injuryReported: false,
-            severeFatigueReported: false,
             note: "n".repeat(2000),
             replacementDescription: null,
             activityNames: ["Long run"],
@@ -696,13 +683,11 @@ describe("the per-source context allocation", () => {
     expect(assembled.context.trainingHistory.completions[0].note).toHaveLength(
       400,
     );
-    expect(assembled.context.hasSafetySignal).toBe(true);
   });
 
-  it("reports the flag without inferring severity or recovery", () => {
-    // Decision 7 forbids a severity classifier, an elapsed-time clearance rule,
-    // and an inferred resolved state. The context carries the boolean and
-    // nothing derived from it.
+  it("sends no log flag and nothing derived from one (owner, 17 Dec 2026)", () => {
+    // A symptom reaches the coach in the athlete's own words, here the note.
+    // Nothing classifies it: no flag, no severity, no resolved state.
     const assembled = build({
       training: {
         ...EMPTY_TRAINING,
@@ -714,10 +699,6 @@ describe("the per-source context allocation", () => {
             sport: "Running",
             durationMinutes: 50,
             perceivedEffort: 8,
-            painReported: false,
-            illnessReported: false,
-            injuryReported: true,
-            severeFatigueReported: false,
             note: "Rolled an ankle.",
             replacementDescription: null,
             activityNames: ["Hill repeats"],
@@ -726,9 +707,9 @@ describe("the per-source context allocation", () => {
       },
     });
 
-    // Forty days ago is still inside the eight-week window, and time passing is
-    // not recovery.
-    expect(assembled.context.hasSafetySignal).toBe(true);
+    expect(assembled.serialized).toContain("Rolled an ankle.");
+    expect(assembled.serialized).not.toContain("Reported");
+    expect(assembled.serialized).not.toContain("hasSafetySignal");
     expect(assembled.serialized).not.toContain("severity");
     expect(assembled.serialized).not.toContain("resolved");
   });
@@ -1797,10 +1778,6 @@ describe("what a plan regeneration would cost", () => {
       sport: "Running",
       durationMinutes: 50,
       perceivedEffort: 5,
-      painReported: false,
-      illnessReported: false,
-      injuryReported: false,
-      severeFatigueReported: false,
       note: "Felt comfortable the whole way, finished with something left.",
       replacementDescription: null,
       activityNames: ["Steady run"],
@@ -1958,10 +1935,6 @@ describe("fill_session_activities assembly", () => {
       sport: "Running",
       durationMinutes: 30,
       perceivedEffort: null,
-      painReported: localDate === "2026-08-01",
-      illnessReported: false,
-      injuryReported: false,
-      severeFatigueReported: false,
       note: null,
       replacementDescription: null,
       activityNames: [],
@@ -2024,9 +1997,10 @@ describe("fill_session_activities assembly", () => {
     expect(assembled.serialized).not.toContain("replaceHandle");
   });
 
-  it("reads seven days of training, and the flags of four weeks (ADR-023 decision 15)", () => {
-    // The log of 1 August carries a pain flag and is nine days back: outside
-    // the seven days of history, inside the four weeks of flags.
+  it("reads seven days of training and nothing from further back", () => {
+    // The log of 1 August is nine days back, outside the seven days of
+    // history. Until 17 Dec 2026 its date travelled as a flagged day
+    // (ADR-023 decision 15); with the log's flags gone, nothing of it does.
     const assembled = fill({
       training: {
         ...EMPTY_TRAINING,
@@ -2038,20 +2012,8 @@ describe("fill_session_activities assembly", () => {
       },
     });
 
-    expect(assembled.context.recentSafetyFlags).toEqual([
-      {
-        localDate: "2026-08-01",
-        painReported: true,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
-      },
-    ]);
-    expect(assembled.context.recentSafetyFlagsWithheld).toBe(0);
-    // Until this decision the flag did not reach a fill at all.
-    expect(assembled.context.hasSafetySignal).toBe(true);
-    // Only the day and the flags: nothing else of that log is sent.
-    expect(assembled.serialized.match(/2026-08-01/g)).toHaveLength(1);
+    expect(assembled.serialized).not.toContain("2026-08-01");
+    expect(assembled.serialized).not.toContain("recentSafetyFlags");
 
     expect(
       assembled.context.trainingHistory.completions.map(
@@ -2105,73 +2067,8 @@ describe("fill_session_activities assembly", () => {
     },
   );
 
-  it("lets a flag older than four weeks go, and tells no other call of any", () => {
-    const flaggedOn = (daysBack: number) => ({
-      ...logged("2026-08-01"),
-      localDate: shiftDate(TODAY, -daysBack),
-    });
-    const assembled = fill({
-      training: { ...EMPTY_TRAINING, completions: [flaggedOn(28)] },
-    });
-    // Twenty-eight days counting today: the twenty-seventh back is the last.
-    const edge = fill({
-      training: { ...EMPTY_TRAINING, completions: [flaggedOn(27)] },
-    });
-
-    expect(edge.context.recentSafetyFlags).toHaveLength(1);
-    expect(assembled.context.recentSafetyFlags).toEqual([]);
-    expect(assembled.context.hasSafetySignal).toBe(false);
-    expect(build().serialized).not.toContain("recentSafetyFlags");
+  it("tells no other call of the roadmap phase", () => {
     expect(build().serialized).not.toContain("roadmapPhase");
-  });
-
-  it("gives one entry a day, however many logs that day reported something", () => {
-    const morning = logged("2026-08-01");
-    const evening = {
-      ...logged("2026-08-01"),
-      painReported: false,
-      severeFatigueReported: true,
-    };
-    const assembled = fill({
-      training: { ...EMPTY_TRAINING, completions: [morning, evening] },
-    });
-
-    expect(assembled.context.recentSafetyFlags).toEqual([
-      {
-        localDate: "2026-08-01",
-        painReported: true,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: true,
-      },
-    ]);
-  });
-
-  it("counts at most seven logs for one day, so the sources stay storable", () => {
-    const sameDay = Array.from({ length: 9 }, () => logged("2026-08-01"));
-
-    const selection = selectRecentSafetyFlagDays(sameDay, TODAY);
-
-    expect(selection.days).toHaveLength(1);
-    expect(selection.days[0].logs).toHaveLength(7);
-  });
-
-  it("counts the flagged days it leaves out past twenty", () => {
-    const many = Array.from({ length: 23 }, (_, index) => ({
-      ...logged("2026-08-01"),
-      localDate: shiftDate(TODAY, -index),
-    }));
-    const assembled = fill({
-      training: { ...EMPTY_TRAINING, completions: many },
-    });
-
-    expect(assembled.context.recentSafetyFlags).toHaveLength(20);
-    expect(assembled.context.recentSafetyFlagsWithheld).toBe(3);
-    // Newest first, so what is left out is the oldest.
-    expect(assembled.context.recentSafetyFlags?.[0].localDate).toBe(TODAY);
-    expect(assembled.usage.recent_safety_flags).toBeLessThanOrEqual(
-      COACH_AI_CONTEXT_LIMITS.fill_session_activities.bytes.recentSafetyFlags,
-    );
   });
 
   it("names the roadmap phase the session's day falls in, and only what it is for", () => {
@@ -2243,7 +2140,6 @@ describe("fill_session_activities assembly", () => {
       bytes.trainingHistory +
       bytes.planningNote +
       bytes.roadmapPhase +
-      bytes.recentSafetyFlags +
       bytes.sessionDetail;
 
     expect(sumOfParts + 1_000).toBeLessThanOrEqual(bytes.total);

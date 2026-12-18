@@ -182,7 +182,6 @@ test.describe("M3-15B today and logging", () => {
           outcome: "Completed",
           minutes: "42",
           effort: 7,
-          signals: ["I felt pain"],
           note: "Held the pace to the last rep.",
         },
         { save: false },
@@ -191,22 +190,12 @@ test.describe("M3-15B today and logging", () => {
       const answers = logStep(page, "summary");
       await expect(answers).toContainText("42 min");
       await expect(answers).toContainText("7 of 10");
-      await expect(answers).toContainText("I felt pain");
-      // The conservative signal handling CLAUDE.md requires, in the wording
-      // M1-03 approved and M2-02 shipped, on the question it qualifies.
-      await changeLogAnswer(page, "Anything off");
-      await expect(
-        logStep(page, "off").getByText(
-          /stop training and speak to a qualified/,
-        ),
-      ).toBeVisible();
+      // "Anything off?" left the log (owner, 17 Dec 2026).
+      await expect(answers).not.toContainText("Anything off");
       await page.screenshot({
         fullPage: true,
         path: path.join(evidenceDirectory, "M3-15B-log-form-390x844.png"),
       });
-      await logStep(page, "off")
-        .getByRole("button", { name: "Back to summary" })
-        .click();
       await answers.getByRole("button", { name: "Save log" }).click();
       await expect(
         page.getByRole("heading", { name: "Log saved" }),
@@ -222,7 +211,6 @@ test.describe("M3-15B today and logging", () => {
       // about something that was actually there. "How did it feel?" is no
       // longer asked (owner, 3 Oct 2026).
       await expect(logged.getByText("7 of 10")).toBeVisible();
-      await expect(logged.getByText(/You reported: Pain/)).toBeVisible();
       await expect(
         logged.getByRole("link", { name: "Log results" }),
       ).toHaveCount(0);
@@ -339,29 +327,15 @@ test.describe("M3-15B today and logging", () => {
         .getByRole("button", { name: /^Skipped/ })
         .click();
       // Training that did not happen has no duration, no effort and no way it
-      // felt, so it is not asked for them: a skip goes straight to "Anything
-      // off?", since an owner may skip precisely because of pain. The four
-      // signals, the notice that qualifies them, and the note all stay.
+      // felt, so it is not asked for them: a skip goes straight to the note,
+      // where an owner who skipped because of pain can say so.
       await expect(
-        page.getByRole("heading", { name: "Anything off?" }),
+        page.getByRole("heading", { name: "Anything to add?" }),
       ).toBeVisible();
       await expect(page.locator("#log-duration")).toHaveCount(0);
       await expect(logStep(page, "effort")).toHaveCount(0);
       await expect(logStep(page, "what")).toBeHidden();
       await expect(page.locator("#log-note")).toHaveCount(1);
-      for (const signal of [
-        "I felt pain",
-        "I was ill",
-        "I was injured",
-        "I was severely fatigued",
-      ]) {
-        await expect(
-          page.getByRole("button", { name: signal, exact: true }),
-        ).toBeVisible();
-      }
-      await expect(
-        page.getByText(/stop training and speak to a qualified/),
-      ).toBeVisible();
       await page.screenshot({
         fullPage: true,
         path: path.join(evidenceDirectory, "M3-15B-skip-form-390x844.png"),
@@ -532,12 +506,11 @@ test.describe("M3-15B today and logging", () => {
       // The two the form stopped asking for are gone from the record.
       await expect(corrected.getByText("42 min")).toHaveCount(0);
       await expect(corrected.getByText("7 of 10")).toHaveCount(0);
-      // The note and the reported signal are facts about the owner, not about
-      // a session that happened, so they survive.
+      // The note is a fact about the owner, not about a session that
+      // happened, so it survives.
       await expect(
         corrected.getByText("Held the pace to the last rep."),
       ).toBeVisible();
-      await expect(corrected.getByText(/You reported: Pain/)).toBeVisible();
       await page.screenshot({
         fullPage: true,
         path: path.join(evidenceDirectory, "M3-15B-logged-day-390x844.png"),

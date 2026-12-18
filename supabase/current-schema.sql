@@ -1393,11 +1393,7 @@ begin
       'create', null, null,
       (p_completion->'replacement') || pg_catalog.jsonb_build_object(
         'status', 'unplanned',
-        'actualLocalDate', p_completion->'actualLocalDate',
-        'painReported', false,
-        'illnessReported', false,
-        'injuryReported', false,
-        'severeFatigueReported', false
+        'actualLocalDate', p_completion->'actualLocalDate'
       )
     );
     v_replaced_by := v_replacement.completion_id;
@@ -1488,8 +1484,7 @@ begin
     insert into public.completions (
       user_id, plan_session_id, status, actual_local_date, timezone_name,
       actual_started_at, duration_minutes, perceived_effort, note,
-      replacement_description, pain_reported, illness_reported, injury_reported,
-      severe_fatigue_reported, planned_snapshot, title, sport,
+      replacement_description, planned_snapshot, title, sport,
       replaced_by_completion_id, created_at, updated_at
     ) values (
       v_user_id, v_plan_session_id, p_completion->>'status',
@@ -1500,10 +1495,6 @@ begin
       nullif(p_completion->>'note', ''),
       nullif(pg_catalog.btrim(
         coalesce(p_completion->>'replacementDescription', '')), ''),
-      coalesce((p_completion->>'painReported')::boolean, false),
-      coalesce((p_completion->>'illnessReported')::boolean, false),
-      coalesce((p_completion->>'injuryReported')::boolean, false),
-      coalesce((p_completion->>'severeFatigueReported')::boolean, false),
       v_snapshot, v_title, v_sport, v_replaced_by, v_now, v_now
     ) returning id, revision into v_completion_id, v_revision;
 
@@ -1645,11 +1636,6 @@ begin
     note = nullif(p_completion->>'note', ''),
     replacement_description = nullif(pg_catalog.btrim(
       coalesce(p_completion->>'replacementDescription', '')), ''),
-    pain_reported = coalesce((p_completion->>'painReported')::boolean, false),
-    illness_reported = coalesce((p_completion->>'illnessReported')::boolean, false),
-    injury_reported = coalesce((p_completion->>'injuryReported')::boolean, false),
-    severe_fatigue_reported =
-      coalesce((p_completion->>'severeFatigueReported')::boolean, false),
     -- A name the edit does not state is left as it is: the app deployed
     -- before this migration sends none, and must not erase one.
     title = case when p_completion ? 'title'
@@ -4229,14 +4215,12 @@ begin
     or p_value - (case when p_operation = 'create' then array[
         'planSessionId', 'status', 'actualLocalDate', 'actualStartedAt',
         'durationMinutes', 'perceivedEffort', 'note',
-        'replacementDescription', 'painReported', 'illnessReported',
-        'injuryReported', 'severeFatigueReported', 'activities', 'title', 'sport',
+        'replacementDescription', 'activities', 'title', 'sport',
         'replacedByCompletionId', 'replacement'
       ] else array[
         'status', 'actualLocalDate', 'actualStartedAt', 'durationMinutes',
         'perceivedEffort', 'note', 'replacementDescription',
-        'painReported', 'illnessReported', 'injuryReported',
-        'severeFatigueReported', 'activities', 'title', 'sport',
+        'activities', 'title', 'sport',
         'replacedByCompletionId', 'replacement'
       ] end) <> '{}'::jsonb
     or not (p_value ?& array['status', 'actualLocalDate'])
@@ -4346,14 +4330,6 @@ begin
   if pg_catalog.char_length(coalesce(p_value->>'note', '')) > 2000 then
     return false;
   end if;
-
-  foreach v_key in array array[
-    'painReported', 'illnessReported', 'injuryReported', 'severeFatigueReported'
-  ] loop
-    if p_value ? v_key
-      and pg_catalog.jsonb_typeof(p_value->v_key) not in ('boolean', 'null')
-    then return false; end if;
-  end loop;
 
   -- A create states the whole list, including an empty one. An edit states it
   -- only to replace it; leaving the key out leaves the activities alone.
@@ -9704,10 +9680,6 @@ CREATE TABLE IF NOT EXISTS "public"."completions" (
     "perceived_effort" smallint,
     "note" "text",
     "replacement_description" "text",
-    "pain_reported" boolean DEFAULT false NOT NULL,
-    "illness_reported" boolean DEFAULT false NOT NULL,
-    "injury_reported" boolean DEFAULT false NOT NULL,
-    "severe_fatigue_reported" boolean DEFAULT false NOT NULL,
     "planned_snapshot" "jsonb",
     "revision" bigint DEFAULT 0 NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,

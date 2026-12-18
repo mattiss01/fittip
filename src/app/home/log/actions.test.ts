@@ -87,6 +87,8 @@ describe("logCompletionAction", () => {
         durationMinutes: "45",
         perceivedEffort: "7",
         note: "Held the pace.",
+        // A page open from before 17 Dec 2026 may still send a flag; it is
+        // not forwarded.
         painReported: "true",
       }),
     );
@@ -100,10 +102,6 @@ describe("logCompletionAction", () => {
         durationMinutes: 45,
         perceivedEffort: 7,
         note: "Held the pace.",
-        painReported: true,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         title: "Aerobic run",
         sport: "Running",
         activities: [],
@@ -438,7 +436,7 @@ describe("logCompletionAction", () => {
     expect(Object.keys(change.completion)).not.toContain("durationMinutes");
     expect(Object.keys(change.completion)).not.toContain("perceivedEffort");
     expect(change.completion.note).toBe("Knee was sore.");
-    expect(change.completion.painReported).toBe(true);
+    expect(change.completion).not.toHaveProperty("painReported");
   });
 
   it("edits a mistaken log to skipped against the revision it was read at", async () => {
@@ -467,10 +465,6 @@ describe("logCompletionAction", () => {
       completion: {
         status: "skipped",
         actualLocalDate: DAY,
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
         title: "Aerobic run",
         sport: "Running",
         // Skipped disables the list, so none is sent and the actuals clear;

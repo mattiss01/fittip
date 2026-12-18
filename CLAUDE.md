@@ -23,8 +23,9 @@ Background when you need it: `CONTEXT.md` for the domain, `docs/decisions/` for 
   exercise library for v1 convenience.
 - AI returns schema-validated proposals only. It never directly writes user data or
   silently changes an accepted plan.
-- Pain, illness, injury, and severe-fatigue signals use conservative, non-diagnostic
-  behavior.
+- Pain, illness, injury, and severe fatigue the athlete reports in their own words (a note,
+  feedback, memory) get conservative, non-diagnostic behavior. Logs carry no flags for them
+  (owner, 17 Dec 2026).
 
 ## How we work
 

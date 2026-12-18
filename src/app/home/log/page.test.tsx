@@ -496,22 +496,10 @@ describe("Log", () => {
     chooseOutcome("Skipped");
     expect(document.querySelector("#log-duration")).toBe(null);
     expect(document.querySelector('[data-log-step="effort"]')).toBe(null);
-    // A skip goes straight to "Anything off?": an owner may skip precisely
-    // because of pain, so the note and all four signals stay, and so does
-    // the notice that qualifies them.
-    expect(currentStep()).toBe("off");
+    // A skip goes straight to the note: an owner may skip precisely because
+    // of pain, and the note is where they say so.
+    expect(currentStep()).toBe("note");
     expect(document.querySelector("#log-note")).toBeTruthy();
-    for (const signal of [
-      "I felt pain",
-      "I was ill",
-      "I was injured",
-      "I was severely fatigued",
-    ]) {
-      expect(screen.getByRole("button", { name: signal })).toBeTruthy();
-    }
-    expect(
-      screen.getByText(/stop training and speak to a qualified/),
-    ).toBeTruthy();
   });
 
   it("warns before a skip clears numbers the log already carries", async () => {
@@ -689,15 +677,15 @@ describe("Log", () => {
     expect(document.querySelector("[data-log-form]")).toBe(null);
   });
 
-  it("carries the established safety notice wherever a signal is reported", async () => {
+  it("no longer asks whether anything was off (owner, 17 Dec 2026)", async () => {
     render(await LogPage({ searchParams: Promise.resolve({}) }));
 
-    const notice = screen.getByText(/stop training and speak to a qualified/);
-    expect(notice.textContent).toContain("gives no medical advice");
-    // The four signals and the notice are one question, shown before any is
-    // picked, so the notice is never a step away from what it qualifies.
-    expect(notice.closest('[data-log-step="off"]')?.textContent).toContain(
-      "I felt pain",
+    expect(document.querySelector('[data-log-step="off"]')).toBe(null);
+    expect(screen.queryByRole("button", { name: "Nothing was off" })).toBe(
+      null,
+    );
+    expect(screen.queryByText(/stop training and speak to a qualified/)).toBe(
+      null,
     );
   });
 
@@ -946,10 +934,6 @@ function completion() {
     actualLocalDate: today(),
     timezoneName: TIMEZONE,
     durationMinutes: 45,
-    painReported: false,
-    illnessReported: false,
-    injuryReported: false,
-    severeFatigueReported: false,
     plannedSnapshot: null,
     revision: 4,
     activities: [],

@@ -86,7 +86,6 @@ vi.mock("@/server/repositories/completion-log-repository", async (original) => {
 
 import RoadmapPage from "./page";
 import { isoDateInTimezone, shiftIsoDate } from "@/lib/date/local-date";
-import type { Completion } from "@/server/completions/completion-log";
 import { GoalAuthenticationError } from "@/server/repositories/goal-repository";
 import { RoadmapAuthenticationError } from "@/server/repositories/roadmap-repository";
 import {
@@ -159,7 +158,7 @@ describe("Roadmap", () => {
       "[data-roadmap-current] [data-roadmap-horizon]",
     ) as HTMLElement;
     expect(horizon).toHaveTextContent("14 Sept");
-    expect(horizon).toHaveTextContent("6 Dec 2026");
+    expect(horizon).toHaveTextContent("6 Dec 2099");
     expect(horizon).not.toHaveTextContent("weeks");
     expect(screen.queryByText(/Version \d/)).toBeNull();
 
@@ -936,33 +935,11 @@ describe("Roadmap", () => {
     expect(screen.queryByText(ROADMAP_COPY.exampleNotice)).toBeNull();
   });
 
-  it("states the server-owned safety copy when recent training reported one", async () => {
-    listCompletions.mockResolvedValue([completion({ painReported: true })]);
-
+  it("reads no logs and shows no safety notice (owner, 17 Dec 2026)", async () => {
     render(await RoadmapPage());
 
-    expect(screen.getByText(ROADMAP_COPY.safetyNotice)).toBeTruthy();
-  });
-
-  it("states nothing about safety when no completion reported one", async () => {
-    listCompletions.mockResolvedValue([completion({})]);
-
-    render(await RoadmapPage());
-
-    expect(screen.queryByText(ROADMAP_COPY.safetyNotice)).toBeNull();
-  });
-
-  it("bounds the completion read by the owner's own eight-week window", async () => {
-    render(await RoadmapPage());
-
-    expect(listCompletions).toHaveBeenCalledTimes(1);
-    const [startDate, endDate] = listCompletions.mock.calls[0] as [
-      string,
-      string,
-    ];
-    expect(startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(endDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(daysBetween(startDate, endDate)).toBe(55);
+    expect(createCompletionLogMock).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-roadmap-safety-notice]")).toBeNull();
   });
 
   it("lists each open suggestion with Accept and Reject, and links to Memory (owner, 19 Oct 2026)", async () => {
@@ -1013,12 +990,6 @@ function today(): string {
   return isoDateInTimezone(new Date(), "Europe/Berlin");
 }
 
-function daysBetween(startDate: string, endDate: string): number {
-  const start = new Date(`${startDate}T00:00:00.000Z`).getTime();
-  const end = new Date(`${endDate}T00:00:00.000Z`).getTime();
-  return Math.round((end - start) / 86_400_000);
-}
-
 function goal() {
   return {
     id: GOAL_ID,
@@ -1035,7 +1006,9 @@ function roadmapContent() {
     title: "Base and build.",
     summary: "Twelve weeks of aerobic work before any sharpening.",
     startDate: "2026-09-14",
-    endDate: "2026-12-06",
+    // Far ahead, as the phase is: the roadmap ended on the calendar on 6 Dec
+    // 2026 and every test that meant it to be running failed.
+    endDate: "2099-12-06",
     phases: [
       {
         title: "Aerobic base",
@@ -1125,29 +1098,6 @@ function proposal(overrides: { decision: "expired" | "rejected" | null }) {
     startDate: "2026-09-14",
     endDate: "2026-12-06",
     createdAt: "2026-09-14T09:00:00.000Z",
-    ...overrides,
-  };
-}
-
-function completion(overrides: Partial<Completion>): Completion {
-  return {
-    id: "7e150000-0000-4000-8000-000000000040",
-    planSessionId: null,
-    status: "completed",
-    actualLocalDate: new Date().toISOString().slice(0, 10),
-    timezoneName: "Europe/Berlin",
-    plannedSnapshot: null,
-    title: null,
-    sport: null,
-    replacedBy: null,
-    replaces: [],
-    revision: 1,
-    activities: [],
-    updatedAt: "2026-09-14T09:00:00.000Z",
-    painReported: false,
-    illnessReported: false,
-    injuryReported: false,
-    severeFatigueReported: false,
     ...overrides,
   };
 }

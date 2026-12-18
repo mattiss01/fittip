@@ -102,10 +102,10 @@ describe("synthesizeSessionActivitiesBody", () => {
     ]);
   });
 
-  it("acknowledges a safety signal, so the validator's requirement holds", () => {
+  it("adds no safety note of its own, now that nothing requires one (17 Dec 2026)", () => {
     const proposal = accept(COACH_AI_FIXTURE_SESSION_SAFETY_CONTEXT);
 
-    expect(proposal.safetyConsiderations).toHaveLength(1);
+    expect(proposal.safetyConsiderations).toBeUndefined();
   });
 
   it("refuses a context that carries no session", () => {

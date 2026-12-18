@@ -296,10 +296,6 @@ export class InMemoryCompletionLogAdapter implements CompletionLogAdapter {
         ...replacement,
         status: "unplanned",
         actualLocalDate,
-        painReported: false,
-        illnessReported: false,
-        injuryReported: false,
-        severeFatigueReported: false,
       }).completionId;
     }
     if (link === undefined) return null;

@@ -5,7 +5,6 @@ import styles from "./today.module.css";
 
 import {
   COMPLETION_OUTCOME_LABELS,
-  COMPLETION_SIGNAL_STAMPS,
   type CompletionOutcome,
   recordsTraining,
 } from "../log/log-action-state";
@@ -47,10 +46,6 @@ export type TodayCompletionView = {
   replaces: { id: string; label: string }[];
   /** What was actually done, in the order it was done. */
   activities: ActivityListItem[];
-  pain: boolean;
-  illness: boolean;
-  injury: boolean;
-  severeFatigue: boolean;
 };
 
 export type TodaySessionView = {
@@ -473,10 +468,6 @@ function CompletionFacts({
   completion: TodayCompletionView;
   date: string;
 }) {
-  const signals = COMPLETION_SIGNAL_STAMPS.filter(
-    ({ key }) => completion[key],
-  ).map(({ label }) => label);
-
   return (
     <div className={styles.record}>
       <dl className={styles.facts}>
@@ -529,11 +520,6 @@ function CompletionFacts({
       )}
       {completion.note === null ? null : (
         <p className={styles.body}>{completion.note}</p>
-      )}
-      {signals.length === 0 ? null : (
-        <p className={styles.signals} data-today-signals>
-          You reported: {signals.join(", ")}.
-        </p>
       )}
     </div>
   );

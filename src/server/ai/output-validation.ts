@@ -72,7 +72,6 @@ export const COACH_AI_REJECTION_REASONS = [
   "invalid_duration",
   "unowned_goal_reference",
   "unsafe_content",
-  "safety_requirement",
   "business_rule",
 ] as const;
 
@@ -343,12 +342,6 @@ export function validateSessionActivitiesCandidate(input: {
     ])
   ) {
     return rejected("unsafe_content");
-  }
-
-  // As for plans and roadmaps: a present flag never blocks generation, but a
-  // list that does not acknowledge it has not acknowledged what was reported.
-  if (input.context.hasSafetySignal && safetyConsiderations.length === 0) {
-    return rejected("safety_requirement");
   }
 
   if (
@@ -1204,13 +1197,6 @@ function validateSevenDayPlan(
     240,
   );
   if (safetyConsiderations === null) return rejected("business_rule");
-
-  // A present flag never blocks generation, but it does constrain the output.
-  // Without at least one bounded safety consideration the proposal has not
-  // acknowledged what the owner reported.
-  if (context.hasSafetySignal && safetyConsiderations.length === 0) {
-    return rejected("safety_requirement");
-  }
 
   const proposal: SevenDayPlanProposal = {
     schemaVersion: COACH_AI_SCHEMA_VERSIONS.create_seven_day_plan,

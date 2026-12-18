@@ -342,7 +342,7 @@ async function renderForm(
 /**
  * Finishing a workout logged live (ADR-037): the ordinary log steps, started
  * from what the workout recorded — its time, less pauses, and the activities
- * done — so "How did it go?" and "Anything off?" are still asked. A workout
+ * done — so "How did it go?" is still asked. A workout
  * started from a planned session logs that session; one whose session was
  * since deleted or moved off its week is logged as unplanned training.
  */
@@ -557,10 +557,6 @@ function toExistingView(completion: Completion): LogExistingView {
       measurementMode: activity.measurementMode,
       actual: activity.actualMeasurement ?? null,
     })),
-    pain: completion.painReported,
-    illness: completion.illnessReported,
-    injury: completion.injuryReported,
-    severeFatigue: completion.severeFatigueReported,
   };
 }
 

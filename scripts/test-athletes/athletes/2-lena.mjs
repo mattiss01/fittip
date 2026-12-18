@@ -399,7 +399,6 @@ const athlete = {
           ? {
               status: "skipped",
               note: "Erkältet, Halskratzen.",
-              flags: { illness: true },
             }
           : {
               status: "completed",
@@ -431,7 +430,7 @@ const athlete = {
       ],
       past: (n) =>
         n === 4
-          ? { status: "skipped", note: "Noch krank.", flags: { illness: true } }
+          ? { status: "skipped", note: "Noch krank." }
           : {
               status: "completed",
               minutes: 95,
@@ -462,7 +461,6 @@ const athlete = {
           return {
             status: "skipped",
             note: "Krank.",
-            flags: { illness: true },
           };
         if (n === 7)
           return {
@@ -471,7 +469,6 @@ const athlete = {
             effort: 8,
             actual: [run({ min: 15 }), run({ dist: 3.2, pace: "4:52" }), null],
             note: "Nach dem 4. Intervall Knie rechts außen ziehend (3/10). Abgebrochen und nach Hause gegangen.",
-            flags: { pain: true },
           };
         return {
           status: "completed",
@@ -498,9 +495,8 @@ const athlete = {
           return {
             status: "skipped",
             note: "Vier Frühschichten, zu müde.",
-            flags: { fatigue: n === 6 },
           };
-        if (n === 4) return { status: "skipped", flags: { illness: true } };
+        if (n === 4) return { status: "skipped" };
         return {
           status: "completed",
           minutes: 70,
@@ -534,7 +530,7 @@ const athlete = {
         ),
       ],
       past: (n) => {
-        if (n === 4) return { status: "skipped", flags: { illness: true } };
+        if (n === 4) return { status: "skipped" };
         if (n === 7)
           return {
             status: "replaced",
@@ -561,7 +557,6 @@ const athlete = {
             effort: 5,
             actual: [run({ dist: 9, pace: "6:08" })],
             note: "Nach 9 km gestoppt, Knie wieder leicht (2/10). Flach gelaufen.",
-            flags: { pain: true },
           };
         return {
           status: "completed",

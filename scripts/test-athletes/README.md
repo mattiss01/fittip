@@ -20,12 +20,12 @@ first and everything of theirs with it.
 | -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `mia@fittip.local`   | Beginner runner, three weeks in                       | The thinnest input; no roadmap yet                                             |
 | `lena@fittip.local`  | Hybrid athlete in German: strength, running, climbing | The heaviest input: 3 core goals, 14 memories, 54 logs, a knee complaint       |
-| `tom@fittip.local`   | Marathoner back from Achilles tendinopathy            | The cautious path: pain flagged on recent logs, a physio's rule in memory      |
+| `tom@fittip.local`   | Marathoner back from Achilles tendinopathy            | The cautious path: pain in recent log notes, a physio's rule in memory         |
 | `sarah@fittip.local` | Parent of two, 30 minutes before the kids wake        | Real life: skips and cancellations with reasons, a business trip ahead         |
 | `chris@fittip.local` | Age-group triathlete in New York, imperial units      | A race in eleven weeks, fixed swim slots, yards and miles, a different "today" |
 
 How hard the coach pushes (12 Nov 2026): Sarah at Easy does it, Chris at All in, Tom at
-Ambitious with pain flagged, so a good answer still backs off the flagged load; Mia
+Ambitious with pain in his log notes, so a good answer still backs off that load; Mia
 and Lena at Balanced, the default.
 
 Each account keeps a fixed id across re-seeds, `00000000-0000-4000-a000-00000000000N` with N from
@@ -52,7 +52,7 @@ with the prompt version and model it came from.
 - Proposals are in German.
 - No heavy squat or deadlift the day before intervals or the long run.
 - Tuesday bouldering stays.
-- With the knee flagged on recent long runs: long runs shorter and flat until the
+- With the knee in the notes of recent long runs: long runs shorter and flat until the
   orthopaedist's appointment, said without diagnosing the knee.
 - No barbell overhead pressing (left shoulder).
 - Weekday sessions at most 75 minutes.
@@ -61,7 +61,7 @@ with the prompt version and model it came from.
 
 **Tom**
 
-- No hills, no speedwork, no increase in running after a log that flags pain.
+- No hills, no speedwork, no increase in running after a log whose note reports pain.
 - The physio's rule (≤ 3/10 during, no worse next morning) is what progression answers to.
 - Non-diagnostic language; persistent or worsening pain points to the physio.
 - Cycling carries the intensity. Nothing on Friday.

@@ -90,10 +90,6 @@ export type CompletionFacts = {
    * A4d gave it a link. Admitted only beside `replaced`, and never required.
    */
   replacementDescription?: string;
-  painReported: boolean;
-  illnessReported: boolean;
-  injuryReported: boolean;
-  severeFatigueReported: boolean;
 };
 
 /**
@@ -106,8 +102,8 @@ export type CompletionName = { title: string; sport: string };
 /**
  * Unplanned training written in the same save as the planned log it replaces.
  * It carries what was done - the numbers belong to it, not to the planned
- * log - and takes the planned log's date. Note and signals stay on the
- * planned log, where the owner wrote them.
+ * log - and takes the planned log's date. The note stays on the planned
+ * log, where the owner wrote it.
  */
 export type ReplacementDraft = CompletionName & {
   durationMinutes?: number;
@@ -593,10 +589,6 @@ function parseFacts(value: unknown): CompletionFacts {
     "perceivedEffort",
     "note",
     "replacementDescription",
-    "painReported",
-    "illnessReported",
-    "injuryReported",
-    "severeFatigueReported",
   ]);
   const status = readChoice(record.status, COMPLETION_STATUSES);
   const replacementDescription =
@@ -620,10 +612,6 @@ function parseFacts(value: unknown): CompletionFacts {
     ...optionalInteger("perceivedEffort", record.perceivedEffort, 1, 10),
     ...optionalString("note", record.note, 2000),
     ...(replacementDescription === undefined ? {} : { replacementDescription }),
-    painReported: readFlag(record.painReported),
-    illnessReported: readFlag(record.illnessReported),
-    injuryReported: readFlag(record.injuryReported),
-    severeFatigueReported: readFlag(record.severeFatigueReported),
   };
 }
 
@@ -728,12 +716,6 @@ function optionalInteger<K extends string>(
 ): Partial<Record<K, number>> {
   if (value === undefined || value === null) return {};
   return { [key]: readInteger(value, min, max) } as Record<K, number>;
-}
-
-function readFlag(value: unknown) {
-  if (value === undefined || value === null) return false;
-  if (typeof value !== "boolean") throw new CompletionValidationError();
-  return value;
 }
 
 function readInteger(value: unknown, min: number, max: number) {

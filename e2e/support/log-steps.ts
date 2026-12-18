@@ -17,8 +17,6 @@ export type LogAnswers = {
   effort?: number;
   /** Works the activity list while it is shown. */
   activities?: (page: Page) => Promise<void>;
-  /** The labels of the signals to report; none answers "Nothing was off". */
-  signals?: string[];
   note?: string;
 };
 
@@ -88,16 +86,6 @@ export async function logInSteps(
       case "activities":
         await answers.activities?.(page);
         await next();
-        break;
-      case "off":
-        for (const signal of answers.signals ?? []) {
-          await shown
-            .getByRole("button", { name: signal, exact: true })
-            .click();
-        }
-        await (answers.signals?.length
-          ? next()
-          : shown.getByRole("button", { name: "Nothing was off" }).click());
         break;
       case "note":
         if (answers.note !== undefined) {
