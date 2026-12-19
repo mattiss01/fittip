@@ -12,7 +12,8 @@ import {
   PACE_UNITS,
   SPEED_UNITS,
   TRAINING_MEASUREMENT_MODES,
-  type SpeedUnit,
+  isSpeedUnit,
+  type PaceUnit,
   type TrainingMeasurementMode,
 } from "@/lib/training/measurement";
 import {
@@ -275,15 +276,19 @@ export function MeasurementFields({
   if (mode === "time_distance_pace") {
     // The third field is a pace or a speed (owner, 19 Dec 2026), and its
     // unit says which: riding reads in km/h, running and swimming in pace.
-    const speedUnit = SPEED_UNITS.find(
-      (unit): unit is SpeedUnit => unit === draft.fields.pace_unit,
-    );
+    const speedUnit = isSpeedUnit(draft.fields.pace_unit)
+      ? draft.fields.pace_unit
+      : undefined;
     const built = buildMeasurement(mode, draft);
     const measured =
       built.ok && built.measurement !== null && "distance" in built.measurement
         ? built.measurement
         : null;
     let derivedText: string | null = null;
+    // A worked-out pace is in the unit that matches the distance (per 100 m
+    // for a swim in metres), so the select shows that unit rather than one
+    // the value is not in. Choosing a speed unit still switches to speed.
+    let derivedPaceUnit: PaceUnit | null = null;
     if (measured !== null && speedUnit !== undefined) {
       const speed = deriveSpeed(
         measured.duration_seconds,
@@ -292,15 +297,17 @@ export function MeasurementFields({
         speedUnit,
       );
       if (speed !== null)
-        derivedText = `${formatDecimal(speed)} ${SPEED_UNIT_COPY[speedUnit]}`;
+        derivedText = `${speed} ${SPEED_UNIT_COPY[speedUnit]}`;
     } else if (measured !== null) {
       const pace = derivePace(
         measured.duration_seconds,
         measured.distance,
         measured.distance_unit,
       );
-      if (pace !== null)
+      if (pace !== null) {
         derivedText = `${writeClock(pace.seconds)} ${PACE_UNIT_COPY[pace.unit]}`;
+        derivedPaceUnit = pace.unit;
+      }
     }
     const thirdLabel = speedUnit === undefined ? "Pace" : "Speed";
     return (
@@ -342,7 +349,10 @@ export function MeasurementFields({
             between a pace and a speed. */}
         <div className={styles.field}>
           <label htmlFor={`${idPrefix}-pace_unit`}>Pace or speed</label>
-          <select {...bind("pace_unit")}>
+          <select
+            {...bind("pace_unit")}
+            value={derivedPaceUnit ?? draft.fields.pace_unit ?? ""}
+          >
             {PACE_UNITS.map((unit) => (
               <option key={unit} value={unit}>
                 {PACE_UNIT_COPY[unit]}
@@ -360,7 +370,7 @@ export function MeasurementFields({
           <input {...bind("watts")} inputMode="numeric" placeholder="200" />
         </div>
         {derivedText === null ? null : (
-          <p className={styles.hintWide}>{ACTIVITY_COPY.derivedPace}</p>
+          <p className={styles.hintWide}>{ACTIVITY_COPY.derived}</p>
         )}
       </div>
     );
@@ -523,9 +533,4 @@ function moved<T>(items: readonly T[], from: number, to: number): T[] {
   const [held] = next.splice(from, 1);
   next.splice(to, 0, held);
   return next;
-}
-
-/** 30 and 28.5, never 30.0: a derived speed to at most one decimal. */
-function formatDecimal(value: number): string {
-  return String(Math.round(value * 10) / 10);
 }

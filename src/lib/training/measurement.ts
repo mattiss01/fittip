@@ -141,5 +141,12 @@ export type SpeedUnit = (typeof SPEED_UNITS)[number];
 /** Watts are whole, as a bike computer shows them, and at most 3000. */
 export const MAX_WATTS = 3000;
 
+/** A speed is above zero and at most this, in either unit. */
+export const MAX_SPEED = 1000;
+
+export function isSpeedUnit(value: unknown): value is SpeedUnit {
+  return (SPEED_UNITS as readonly unknown[]).includes(value);
+}
+
 export const INTENSITIES = ["easy", "moderate", "hard", "very_hard"] as const;
 export type Intensity = (typeof INTENSITIES)[number];

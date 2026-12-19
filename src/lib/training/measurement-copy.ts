@@ -107,7 +107,8 @@ export const ACTIVITY_COPY = {
   remove: "Remove",
   noTarget: "No target",
   sportHint: "Taken from the session. Change it if this one differs.",
-  derivedPace: "Worked out from the time and the distance.",
+  /** Under a pace or a speed worked out from the time and the distance. */
+  derived: "Worked out from the time and the distance.",
   addGroup: "Add set group",
   removeGroup: "Remove set group",
   groupLimit: "Twenty set groups is the limit.",

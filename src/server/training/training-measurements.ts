@@ -4,6 +4,7 @@ import {
   DISTANCE_UNITS,
   INTENSITIES,
   LOAD_UNITS,
+  MAX_SPEED,
   MAX_WATTS,
   PACE_UNITS,
   SPEED_UNITS,
@@ -98,7 +99,7 @@ export function parseTrainingMeasurement(
         record.pace_unit === undefined
           ? undefined
           : readChoice(record.pace_unit, PACE_UNITS);
-      const speed = optionalNumber(record.speed, Number.MIN_VALUE, 1000);
+      const speed = optionalNumber(record.speed, Number.MIN_VALUE, MAX_SPEED);
       const speedUnit =
         record.speed_unit === undefined
           ? undefined

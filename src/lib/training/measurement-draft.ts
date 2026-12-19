@@ -36,6 +36,8 @@ import {
   type PaceUnit,
   type SetGroup,
   type SpeedUnit,
+  isSpeedUnit,
+  MAX_SPEED,
   MAX_WATTS,
   type TrainingMeasurement,
   type TrainingMeasurementMode,
@@ -259,7 +261,7 @@ export function buildMeasurement(
           measurement.speed = derivedSpeed;
           measurement.speed_unit = speedUnit;
         } else if ((fields.pace ?? "").trim() !== "") {
-          const speed = readNumber(fields.pace, Number.MIN_VALUE, 1000);
+          const speed = readNumber(fields.pace, Number.MIN_VALUE, MAX_SPEED);
           if (speed === null)
             return { ok: false, message: "Speed reads as 28 or 28,5." };
           measurement.speed = speed;
@@ -546,7 +548,7 @@ export function deriveSpeed(
   const perHour = kilometres / (durationSeconds / 3600);
   const inUnit = speedUnit === "mph" ? perHour / KILOMETRES_PER.mi : perHour;
   const rounded = Math.round(inUnit * 10) / 10;
-  return rounded > 0 && rounded <= 1000 ? rounded : null;
+  return rounded > 0 && rounded <= MAX_SPEED ? rounded : null;
 }
 
 /** `7:30` and `1:05:00` and a bare `450`, all to seconds. */
@@ -615,7 +617,7 @@ function readWatts(value: string | undefined): number | null | "invalid" {
 
 function readSpeedUnit(value: string | undefined): SpeedUnit | null {
   const text = (value ?? "").trim();
-  return text === "km/h" || text === "mph" ? text : null;
+  return isSpeedUnit(text) ? text : null;
 }
 
 function readIntensity(value: string | undefined) {
