@@ -68,18 +68,9 @@ that reset untouched.
 Ordered by dependency. A lane is named where it is not the build lane.
 
 - [ ] **A7-5 — Size the fill before its first live run.** Measure output tokens on a
-      twelve-activity answer: the grammar pads each target with fourteen nullable keys
+      twelve-activity answer: the grammar pads each target with seventeen nullable keys
       against an 11,500-token ceiling. Needs a provider key, so it waits for one; each run
       is paid and needs the owner's approval of the call count.
-- [ ] **Watts and speed.** Owner, 19 Dec 2026: an optional watts number (planned: the
-      target; logged: the average) on "Duration and intensity", beside an optional
-      intensity rather than a sixth mode, and on "Time, distance and pace", whose third
-      field also takes speed (km/h, mph), so a 60 min, 30 km ride reads 30 km/h, not
-      2:00 per km. Speed is stored as its own number and unit, never converted to pace; a
-      derived third value uses the form chosen. No default by sport (sports are typed names).
-      The coach plans both (owner), so the AI schema and prompt change: one paid call to
-      judge, asked first. Intervals stay without watts. Careful lane: a migration of
-      `is_valid_training_measurement`, rows untouched; adds keys to A7-5's grammar.
 - [ ] **A9 — Progress over measurements.** Load, distance and pace across completions, once
       A4 has been used for long enough to have any. The comfort layer; last on purpose.
       Open for the owner first: a row picked from the library and then changed keeps its
