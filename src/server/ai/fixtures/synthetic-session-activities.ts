@@ -141,6 +141,9 @@ const TARGET_FIELDS = [
   "distance_unit",
   "pace_seconds_per_unit",
   "pace_unit",
+  "speed",
+  "speed_unit",
+  "watts",
   "blocks",
 ] as const;
 

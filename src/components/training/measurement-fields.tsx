@@ -10,7 +10,10 @@ import {
   INTENSITIES,
   LOAD_UNITS,
   PACE_UNITS,
+  SPEED_UNITS,
   TRAINING_MEASUREMENT_MODES,
+  isSpeedUnit,
+  type PaceUnit,
   type TrainingMeasurementMode,
 } from "@/lib/training/measurement";
 import {
@@ -20,10 +23,12 @@ import {
   LOAD_UNIT_COPY,
   MEASUREMENT_MODE_COPY,
   PACE_UNIT_COPY,
+  SPEED_UNIT_COPY,
 } from "@/lib/training/measurement-copy";
 import {
   buildMeasurement,
   derivePace,
+  deriveSpeed,
   emptyIntervalBlock,
   emptySetGroup,
   writeClock,
@@ -269,19 +274,42 @@ export function MeasurementFields({
   }
 
   if (mode === "time_distance_pace") {
+    // The third field is a pace or a speed (owner, 19 Dec 2026), and its
+    // unit says which: riding reads in km/h, running and swimming in pace.
+    const speedUnit = isSpeedUnit(draft.fields.pace_unit)
+      ? draft.fields.pace_unit
+      : undefined;
     const built = buildMeasurement(mode, draft);
-    const derived =
+    const measured =
       built.ok && built.measurement !== null && "distance" in built.measurement
-        ? derivePace(
-            built.measurement.duration_seconds,
-            built.measurement.distance,
-            built.measurement.distance_unit,
-          )
+        ? built.measurement
         : null;
-    const derivedPaceText =
-      derived === null
-        ? null
-        : `${writeClock(derived.seconds)} ${PACE_UNIT_COPY[derived.unit]}`;
+    let derivedText: string | null = null;
+    // A worked-out pace is in the unit that matches the distance (per 100 m
+    // for a swim in metres), so the select shows that unit rather than one
+    // the value is not in. Choosing a speed unit still switches to speed.
+    let derivedPaceUnit: PaceUnit | null = null;
+    if (measured !== null && speedUnit !== undefined) {
+      const speed = deriveSpeed(
+        measured.duration_seconds,
+        measured.distance,
+        measured.distance_unit,
+        speedUnit,
+      );
+      if (speed !== null)
+        derivedText = `${speed} ${SPEED_UNIT_COPY[speedUnit]}`;
+    } else if (measured !== null) {
+      const pace = derivePace(
+        measured.duration_seconds,
+        measured.distance,
+        measured.distance_unit,
+      );
+      if (pace !== null) {
+        derivedText = `${writeClock(pace.seconds)} ${PACE_UNIT_COPY[pace.unit]}`;
+        derivedPaceUnit = pace.unit;
+      }
+    }
+    const thirdLabel = speedUnit === undefined ? "Pace" : "Speed";
     return (
       <div className={styles.targetGrid}>
         <div className={styles.field}>
@@ -308,28 +336,41 @@ export function MeasurementFields({
           </select>
         </div>
         <div className={styles.field}>
-          <label htmlFor={`${idPrefix}-pace`}>Pace</label>
+          <label htmlFor={`${idPrefix}-pace`}>{thirdLabel}</label>
           <input
             {...bind("pace")}
-            inputMode="text"
-            placeholder="4:45"
-            readOnly={derivedPaceText !== null}
-            value={derivedPaceText ?? draft.fields.pace ?? ""}
+            inputMode={speedUnit === undefined ? "text" : "decimal"}
+            placeholder={speedUnit === undefined ? "4:45" : "28"}
+            readOnly={derivedText !== null}
+            value={derivedText ?? draft.fields.pace ?? ""}
           />
         </div>
-        {derivedPaceText === null ? (
-          <div className={styles.fieldWide}>
-            <label htmlFor={`${idPrefix}-pace_unit`}>Pace unit</label>
-            <select {...bind("pace_unit")}>
-              {PACE_UNITS.map((unit) => (
-                <option key={unit} value={unit}>
-                  {PACE_UNIT_COPY[unit]}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <p className={styles.hintWide}>{ACTIVITY_COPY.derivedPace}</p>
+        {/* Visible even when the value is worked out: it is also the choice
+            between a pace and a speed. */}
+        <div className={styles.field}>
+          <label htmlFor={`${idPrefix}-pace_unit`}>Pace or speed</label>
+          <select
+            {...bind("pace_unit")}
+            value={derivedPaceUnit ?? draft.fields.pace_unit ?? ""}
+          >
+            {PACE_UNITS.map((unit) => (
+              <option key={unit} value={unit}>
+                {PACE_UNIT_COPY[unit]}
+              </option>
+            ))}
+            {SPEED_UNITS.map((unit) => (
+              <option key={unit} value={unit}>
+                {SPEED_UNIT_COPY[unit]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`${idPrefix}-watts`}>Watts</label>
+          <input {...bind("watts")} inputMode="numeric" placeholder="200" />
+        </div>
+        {derivedText === null ? null : (
+          <p className={styles.hintWide}>{ACTIVITY_COPY.derived}</p>
         )}
       </div>
     );
@@ -357,6 +398,10 @@ export function MeasurementFields({
               </option>
             ))}
           </select>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`${idPrefix}-watts`}>Watts</label>
+          <input {...bind("watts")} inputMode="numeric" placeholder="180" />
         </div>
       </div>
     );

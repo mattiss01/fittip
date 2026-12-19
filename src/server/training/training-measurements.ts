@@ -4,7 +4,10 @@ import {
   DISTANCE_UNITS,
   INTENSITIES,
   LOAD_UNITS,
+  MAX_SPEED,
+  MAX_WATTS,
   PACE_UNITS,
+  SPEED_UNITS,
   TRAINING_MEASUREMENT_MODES,
   type TrainingMeasurement,
   type TrainingMeasurementMode,
@@ -69,6 +72,9 @@ export function parseTrainingMeasurement(
         "distance_unit",
         "pace_seconds_per_unit",
         "pace_unit",
+        "speed",
+        "speed_unit",
+        "watts",
       ]);
       const durationSeconds = optionalNumber(
         record.duration_seconds,
@@ -93,12 +99,27 @@ export function parseTrainingMeasurement(
         record.pace_unit === undefined
           ? undefined
           : readChoice(record.pace_unit, PACE_UNITS);
+      const speed = optionalNumber(record.speed, Number.MIN_VALUE, MAX_SPEED);
+      const speedUnit =
+        record.speed_unit === undefined
+          ? undefined
+          : readChoice(record.speed_unit, SPEED_UNITS);
+      const watts =
+        record.watts === undefined
+          ? undefined
+          : readInteger(record.watts, 1, MAX_WATTS);
+      // Mirrors `is_valid_training_measurement` (20261219101155): one of time,
+      // distance, pace or speed, each number with its unit, and a pace or a
+      // speed, never both. Watts alone measure nothing here.
       if (
         (durationSeconds === undefined &&
           distance === undefined &&
-          pace === undefined) ||
+          pace === undefined &&
+          speed === undefined) ||
         (distance === undefined) !== (distanceUnit === undefined) ||
-        (pace === undefined) !== (paceUnit === undefined)
+        (pace === undefined) !== (paceUnit === undefined) ||
+        (speed === undefined) !== (speedUnit === undefined) ||
+        (pace !== undefined && speed !== undefined)
       )
         invalid();
       return {
@@ -111,6 +132,8 @@ export function parseTrainingMeasurement(
         ...(pace === undefined
           ? {}
           : { pace_seconds_per_unit: pace, pace_unit: paceUnit }),
+        ...(speed === undefined ? {} : { speed, speed_unit: speedUnit }),
+        ...(watts === undefined ? {} : { watts }),
       };
     }
     case "duration_intensity": {
@@ -118,6 +141,7 @@ export function parseTrainingMeasurement(
         "duration_minutes",
         "intensity",
         "perceived_effort",
+        "watts",
       ]);
       const intensity =
         record.intensity === undefined
@@ -127,6 +151,10 @@ export function parseTrainingMeasurement(
         record.perceived_effort === undefined
           ? undefined
           : readInteger(record.perceived_effort, 1, 10);
+      const watts =
+        record.watts === undefined
+          ? undefined
+          : readInteger(record.watts, 1, MAX_WATTS);
       // Minutes alone is a prescription since A2c. `is_valid_training_measurement`
       // dropped the same requirement in the same migration; this mirrors it,
       // and the agreement test in `measurement-draft.test.ts` is what holds
@@ -139,6 +167,7 @@ export function parseTrainingMeasurement(
         ),
         ...(intensity === undefined ? {} : { intensity }),
         ...(effort === undefined ? {} : { perceived_effort: effort }),
+        ...(watts === undefined ? {} : { watts }),
       };
     }
     case "intervals":

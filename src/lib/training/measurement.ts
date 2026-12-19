@@ -89,17 +89,28 @@ export type TrainingMeasurement =
       load?: number;
       load_unit?: LoadUnit;
     }
+  /**
+   * The third field is a pace or a speed, never both (owner, 19 Dec 2026):
+   * riding reads in km/h, running and swimming in pace. A speed is stored as
+   * typed or derived, never converted into a pace. `watts` is the target when
+   * planned and the average when logged.
+   */
   | {
       duration_seconds?: number;
       distance?: number;
       distance_unit?: DistanceUnit;
       pace_seconds_per_unit?: number;
       pace_unit?: PaceUnit;
+      speed?: number;
+      speed_unit?: SpeedUnit;
+      watts?: number;
     }
   | {
       duration_minutes: number;
       intensity?: Intensity;
       perceived_effort?: number;
+      /** Beside an optional intensity: a spin class is "45 min · 180 W". */
+      watts?: number;
     }
   /**
    * Intervals: several blocks, as sets have groups — a pyramid is one
@@ -123,6 +134,19 @@ export const PACE_UNITS = [
   "sec/100yd",
 ] as const;
 export type PaceUnit = (typeof PACE_UNITS)[number];
+
+export const SPEED_UNITS = ["km/h", "mph"] as const;
+export type SpeedUnit = (typeof SPEED_UNITS)[number];
+
+/** Watts are whole, as a bike computer shows them, and at most 3000. */
+export const MAX_WATTS = 3000;
+
+/** A speed is above zero and at most this, in either unit. */
+export const MAX_SPEED = 1000;
+
+export function isSpeedUnit(value: unknown): value is SpeedUnit {
+  return (SPEED_UNITS as readonly unknown[]).includes(value);
+}
 
 export const INTENSITIES = ["easy", "moderate", "hard", "very_hard"] as const;
 export type Intensity = (typeof INTENSITIES)[number];

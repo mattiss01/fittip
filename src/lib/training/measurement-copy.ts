@@ -16,6 +16,7 @@ import type {
   Intensity,
   LoadUnit,
   PaceUnit,
+  SpeedUnit,
   TrainingMeasurementMode,
 } from "@/lib/training/measurement";
 
@@ -33,11 +34,11 @@ export const MEASUREMENT_MODE_COPY: Record<
   },
   time_distance_pace: {
     label: "Time, distance and pace",
-    hint: "Running, riding, swimming — any two of the three.",
+    hint: "Running, riding, swimming — any two of time, distance and pace or speed, with watts if you have them.",
   },
   duration_intensity: {
     label: "Duration and intensity",
-    hint: "How long and how hard, with no distance to record.",
+    hint: "How long and how hard, by feel or in watts, with no distance to record.",
   },
   intervals: {
     label: "Intervals",
@@ -71,6 +72,12 @@ export const PACE_UNIT_COPY: Record<PaceUnit, string> = {
   "sec/100yd": "per 100 yd",
 };
 
+/** Riding reads in speed, not pace (owner, 19 Dec 2026). */
+export const SPEED_UNIT_COPY: Record<SpeedUnit, string> = {
+  "km/h": "km/h",
+  mph: "mph",
+};
+
 export const ACTIVITY_COPY = {
   /**
    * The surface designs for thirty a session: ten, decided by the owner on
@@ -100,7 +107,8 @@ export const ACTIVITY_COPY = {
   remove: "Remove",
   noTarget: "No target",
   sportHint: "Taken from the session. Change it if this one differs.",
-  derivedPace: "Worked out from the time and the distance.",
+  /** Under a pace or a speed worked out from the time and the distance. */
+  derived: "Worked out from the time and the distance.",
   addGroup: "Add set group",
   removeGroup: "Remove set group",
   groupLimit: "Twenty set groups is the limit.",
