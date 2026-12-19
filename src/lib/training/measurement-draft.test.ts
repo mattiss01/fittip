@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { TRAINING_MEASUREMENT_MODES } from "@/lib/training/measurement";
+import { describeMeasurement } from "@/lib/training/describe-measurement";
 import {
   buildMeasurement,
+  deriveSpeed,
   draftFromMeasurement,
   emptyDraft,
   type IntervalBlockDraft,
@@ -483,5 +485,163 @@ describe("the editor and the server agree", () => {
         ),
       ).not.toThrow();
     }
+  });
+});
+
+describe("watts and speed (owner, 19 Dec 2026)", () => {
+  it("works a ride out as km/h, not as a pace", () => {
+    expect(
+      build("time_distance_pace", {
+        duration: "1:00:00",
+        distance: "30",
+        distance_unit: "km",
+        pace_unit: "km/h",
+        watts: "200",
+      }),
+    ).toEqual({
+      ok: true,
+      measurement: {
+        duration_seconds: 3600,
+        distance: 30,
+        distance_unit: "km",
+        speed: 30,
+        speed_unit: "km/h",
+        watts: 200,
+      },
+    });
+  });
+
+  it("converts the distance into the speed unit chosen", () => {
+    expect(deriveSpeed(3600, 20, "mi", "km/h")).toBe(32.2);
+    expect(deriveSpeed(1800, 15000, "m", "mph")).toBe(18.6);
+    expect(deriveSpeed(undefined, 20, "km", "km/h")).toBeNull();
+  });
+
+  it("takes a typed speed with a decimal comma when there is no distance", () => {
+    expect(
+      build("time_distance_pace", {
+        duration: "45:00",
+        pace: "28,5",
+        pace_unit: "km/h",
+      }),
+    ).toEqual({
+      ok: true,
+      measurement: { duration_seconds: 2700, speed: 28.5, speed_unit: "km/h" },
+    });
+  });
+
+  it("keeps a pace for a run", () => {
+    const built = build("time_distance_pace", {
+      duration: "20:00",
+      distance: "5",
+      distance_unit: "km",
+      pace_unit: "sec/km",
+    });
+    expect(built).toEqual({
+      ok: true,
+      measurement: {
+        duration_seconds: 1200,
+        distance: 5,
+        distance_unit: "km",
+        pace_seconds_per_unit: 240,
+        pace_unit: "sec/km",
+      },
+    });
+  });
+
+  it("puts watts beside minutes, with or without an intensity", () => {
+    expect(
+      build("duration_intensity", { duration_minutes: "45", watts: "180" }),
+    ).toEqual({ ok: true, measurement: { duration_minutes: 45, watts: 180 } });
+  });
+
+  it("refuses watts that are not whole, or alone", () => {
+    expect(
+      build("duration_intensity", { duration_minutes: "45", watts: "180,5" }),
+    ).toEqual({
+      ok: false,
+      message: "Watts are a whole number from 1 to 3000.",
+    });
+    expect(build("time_distance_pace", { watts: "200" })).toEqual({
+      ok: false,
+      message: "Add a time, distance, pace or speed to the watts.",
+    });
+  });
+
+  it("reads a speed and watts back into the form", () => {
+    const draft = draftFromMeasurement("time_distance_pace", {
+      duration_seconds: 2700,
+      speed: 28.5,
+      speed_unit: "km/h",
+      watts: 210,
+    });
+    expect(draft.fields).toMatchObject({
+      duration: "45:00",
+      pace: "28.5",
+      pace_unit: "km/h",
+      watts: "210",
+    });
+  });
+
+  it("agrees with the server, which refuses a pace beside a speed", () => {
+    for (const [mode, fields] of [
+      [
+        "time_distance_pace",
+        {
+          duration: "1:00:00",
+          distance: "30",
+          distance_unit: "km",
+          pace_unit: "mph",
+          watts: "200",
+        },
+      ],
+      ["duration_intensity", { duration_minutes: "45", watts: "180" }],
+    ] as const) {
+      const built = build(mode, fields);
+      if (!built.ok || built.measurement === null) {
+        throw new Error("expected a measurement");
+      }
+      expect(() =>
+        parseTrainingMeasurement(mode, built.measurement),
+      ).not.toThrow();
+    }
+    expect(() =>
+      parseTrainingMeasurement("time_distance_pace", {
+        duration_seconds: 3600,
+        pace_seconds_per_unit: 126,
+        pace_unit: "sec/km",
+        speed: 28.5,
+        speed_unit: "km/h",
+      }),
+    ).toThrow();
+    expect(() =>
+      parseTrainingMeasurement("time_distance_pace", { watts: 200 }),
+    ).toThrow();
+    expect(() =>
+      parseTrainingMeasurement("duration_intensity", {
+        duration_minutes: 45,
+        watts: 3001,
+      }),
+    ).toThrow();
+  });
+
+  it("is described as a rider would say it", () => {
+    expect(
+      describeMeasurement({
+        duration_seconds: 3600,
+        distance: 30,
+        distance_unit: "km",
+        speed: 30,
+        speed_unit: "km/h",
+        watts: 200,
+      }),
+    ).toBe("1:00:00 · 30 km · 30 km/h · 200 W");
+    expect(
+      describeMeasurement({
+        duration_minutes: 45,
+        intensity: "hard",
+        watts: 180,
+      }),
+    ).toBe("45 min · Hard · 180 W");
   });
 });

@@ -73,6 +73,7 @@ export function describeMeasurement(
       target.perceived_effort === undefined
         ? null
         : `Effort ${target.perceived_effort} of 10`,
+      target.watts === undefined ? null : `${target.watts} W`,
     ]);
   }
 
@@ -90,6 +91,10 @@ export function describeMeasurement(
     target.pace_seconds_per_unit === undefined || target.pace_unit === undefined
       ? null
       : `${formatSeconds(target.pace_seconds_per_unit)}${PACE_LABELS[target.pace_unit]}`,
+    target.speed === undefined || target.speed_unit === undefined
+      ? null
+      : `${formatNumber(target.speed)} ${target.speed_unit}`,
+    target.watts === undefined ? null : `${target.watts} W`,
   ]);
 }
 

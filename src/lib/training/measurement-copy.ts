@@ -16,6 +16,7 @@ import type {
   Intensity,
   LoadUnit,
   PaceUnit,
+  SpeedUnit,
   TrainingMeasurementMode,
 } from "@/lib/training/measurement";
 
@@ -33,11 +34,11 @@ export const MEASUREMENT_MODE_COPY: Record<
   },
   time_distance_pace: {
     label: "Time, distance and pace",
-    hint: "Running, riding, swimming — any two of the three.",
+    hint: "Running, riding, swimming — any two of time, distance and pace or speed, with watts if you have them.",
   },
   duration_intensity: {
     label: "Duration and intensity",
-    hint: "How long and how hard, with no distance to record.",
+    hint: "How long and how hard, by feel or in watts, with no distance to record.",
   },
   intervals: {
     label: "Intervals",
@@ -69,6 +70,12 @@ export const PACE_UNIT_COPY: Record<PaceUnit, string> = {
   "sec/mi": "per mile",
   "sec/100m": "per 100 m",
   "sec/100yd": "per 100 yd",
+};
+
+/** Riding reads in speed, not pace (owner, 19 Dec 2026). */
+export const SPEED_UNIT_COPY: Record<SpeedUnit, string> = {
+  "km/h": "km/h",
+  mph: "mph",
 };
 
 export const ACTIVITY_COPY = {

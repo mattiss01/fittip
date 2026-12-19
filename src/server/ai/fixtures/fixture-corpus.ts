@@ -1173,6 +1173,39 @@ export const COACH_AI_FIXTURE_CASES: readonly CoachAIFixtureCase[] = [
     note: "The A7-2 baseline: a library link, a new activity, grammar-shaped targets.",
   },
   {
+    name: "session_activity_ride_with_speed_and_watts",
+    operation: "fill_session_activities",
+    body: sessionActivitiesBody((body) => {
+      body.activities[1].measurementMode = "time_distance_pace";
+      body.activities[1].target = grammarTarget({
+        duration_seconds: 3600,
+        speed: 28.5,
+        speed_unit: "km/h",
+        watts: 200,
+      });
+    }),
+    context: COACH_AI_FIXTURE_SESSION_CONTEXT,
+    expected: { outcome: "accepted" },
+    note: "A ride reads in km/h and watts, not pace (owner, 19 Dec 2026).",
+  },
+  {
+    name: "session_activity_pace_and_speed",
+    operation: "fill_session_activities",
+    body: sessionActivitiesBody((body) => {
+      body.activities[1].measurementMode = "time_distance_pace";
+      body.activities[1].target = grammarTarget({
+        duration_seconds: 3600,
+        pace_seconds_per_unit: 126,
+        pace_unit: "sec/km",
+        speed: 28.5,
+        speed_unit: "km/h",
+      });
+    }),
+    context: COACH_AI_FIXTURE_SESSION_CONTEXT,
+    expected: { outcome: "rejected", reason: "schema" },
+    note: "The third field is a pace or a speed, never both, as the database says.",
+  },
+  {
     name: "session_activity_unowned_library_id",
     operation: "fill_session_activities",
     body: sessionActivitiesBody((body) => {
@@ -1266,6 +1299,9 @@ function grammarTarget(
     "distance_unit",
     "pace_seconds_per_unit",
     "pace_unit",
+    "speed",
+    "speed_unit",
+    "watts",
     "blocks",
   ];
   return Object.fromEntries(

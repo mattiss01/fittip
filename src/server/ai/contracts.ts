@@ -57,7 +57,10 @@ export const COACH_AI_PROMPT_VERSIONS = {
   // 9 Nov 2026, last: the coach adds up the minutes before it answers, a
   // warm-up takes at most five, and a hard note goes past small steps
   // (one paid call: about 45 of 70 minutes, 8 of warm-up, +1 set each).
-  fill_session_activities: "session-activities-v1.8-2026-11-20",
+  // 19 Dec 2026: a target may carry watts (duration and intensity, time,
+  // distance and pace) and a speed in km/h or mph instead of a pace; watts
+  // only where the athlete's history or note shows power (owner).
+  fill_session_activities: "session-activities-v1.9-2026-12-19",
 } as const satisfies Record<CoachAIOperation, string>;
 
 /** The two runtimes ADR-006 and M0-06A permit. Nothing else may ever call out. */

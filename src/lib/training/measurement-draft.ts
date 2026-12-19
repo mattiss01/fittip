@@ -35,6 +35,8 @@ import {
   type IntervalBlock,
   type PaceUnit,
   type SetGroup,
+  type SpeedUnit,
+  MAX_WATTS,
   type TrainingMeasurement,
   type TrainingMeasurementMode,
 } from "@/lib/training/measurement";
@@ -83,8 +85,9 @@ export const MEASUREMENT_FIELDS: Record<TrainingMeasurementMode, string[]> = {
     "distance_unit",
     "pace",
     "pace_unit",
+    "watts",
   ],
-  duration_intensity: ["duration_minutes", "intensity"],
+  duration_intensity: ["duration_minutes", "intensity", "watts"],
   intervals: ["distance_unit"],
 };
 
@@ -161,6 +164,8 @@ export function draftFromMeasurement(
   } else if ("duration_minutes" in measurement) {
     fields.duration_minutes = String(measurement.duration_minutes);
     fields.intensity = measurement.intensity ?? "";
+    if (measurement.watts !== undefined)
+      fields.watts = String(measurement.watts);
   } else {
     if (measurement.duration_seconds !== undefined)
       fields.duration = writeClock(measurement.duration_seconds);
@@ -172,6 +177,13 @@ export function draftFromMeasurement(
       fields.pace = writeClock(measurement.pace_seconds_per_unit);
       fields.pace_unit = measurement.pace_unit ?? "sec/km";
     }
+    // The third field holds a pace or a speed; its unit says which.
+    if (measurement.speed !== undefined) {
+      fields.pace = String(measurement.speed);
+      fields.pace_unit = measurement.speed_unit ?? "km/h";
+    }
+    if (measurement.watts !== undefined)
+      fields.watts = String(measurement.watts);
   }
   return draft;
 }
@@ -231,19 +243,56 @@ export function buildMeasurement(
       // whenever time and distance are both given, in the unit that matches
       // the distance, and only typed when one of the two is missing — a tempo
       // target of 4:45/km with no set distance is a real prescription.
-      const derived = derivePace(
-        measurement.duration_seconds,
-        measurement.distance,
-        measurement.distance_unit,
-      );
-      if (derived !== null) {
-        measurement.pace_seconds_per_unit = derived.seconds;
-        measurement.pace_unit = derived.unit;
-      } else if ((fields.pace ?? "").trim() !== "") {
-        const pace = readClock(fields.pace, 86400);
-        if (pace === null) return { ok: false, message: "Pace reads as 4:45." };
-        measurement.pace_seconds_per_unit = pace;
-        measurement.pace_unit = readPaceUnit(fields.pace_unit);
+      //
+      // A speed unit in the third field (owner, 19 Dec 2026) asks for speed
+      // instead, derived the same way: a 60 min, 30 km ride is 30 km/h, not
+      // 2:00 per km. Stored as a speed, never converted into a pace.
+      const speedUnit = readSpeedUnit(fields.pace_unit);
+      if (speedUnit !== null) {
+        const derivedSpeed = deriveSpeed(
+          measurement.duration_seconds,
+          measurement.distance,
+          measurement.distance_unit,
+          speedUnit,
+        );
+        if (derivedSpeed !== null) {
+          measurement.speed = derivedSpeed;
+          measurement.speed_unit = speedUnit;
+        } else if ((fields.pace ?? "").trim() !== "") {
+          const speed = readNumber(fields.pace, Number.MIN_VALUE, 1000);
+          if (speed === null)
+            return { ok: false, message: "Speed reads as 28 or 28,5." };
+          measurement.speed = speed;
+          measurement.speed_unit = speedUnit;
+        }
+      } else {
+        const derived = derivePace(
+          measurement.duration_seconds,
+          measurement.distance,
+          measurement.distance_unit,
+        );
+        if (derived !== null) {
+          measurement.pace_seconds_per_unit = derived.seconds;
+          measurement.pace_unit = derived.unit;
+        } else if ((fields.pace ?? "").trim() !== "") {
+          const pace = readClock(fields.pace, 86400);
+          if (pace === null)
+            return { ok: false, message: "Pace reads as 4:45." };
+          measurement.pace_seconds_per_unit = pace;
+          measurement.pace_unit = readPaceUnit(fields.pace_unit);
+        }
+      }
+      const watts = readWatts(fields.watts);
+      if (watts === "invalid") return { ok: false, message: WATTS_MESSAGE };
+      if (watts !== null) {
+        // Watts measure nothing on their own here: the database wants a time,
+        // a distance, a pace or a speed beside them.
+        if (Object.keys(measurement).length === 0)
+          return {
+            ok: false,
+            message: "Add a time, distance, pace or speed to the watts.",
+          };
+        measurement.watts = watts;
       }
       return { ok: true, measurement };
     }
@@ -263,11 +312,14 @@ export function buildMeasurement(
         return { ok: false, message: "Minutes are needed for this mode." };
       }
       const intensity = readIntensity(fields.intensity);
+      const watts = readWatts(fields.watts);
+      if (watts === "invalid") return { ok: false, message: WATTS_MESSAGE };
       return {
         ok: true,
         measurement: {
           duration_minutes: minutes,
           ...(intensity === null ? {} : { intensity }),
+          ...(watts === null ? {} : { watts }),
         },
       };
     }
@@ -461,6 +513,42 @@ export function derivePace(
   return { seconds, unit };
 }
 
+const KILOMETRES_PER: Record<DistanceUnit, number> = {
+  m: 0.001,
+  km: 1,
+  mi: 1.609344,
+  yd: 0.0009144,
+};
+
+/**
+ * Speed from a time and a distance, in the unit the owner chose whatever unit
+ * the distance was in, to one decimal: 60 min over 30 km is 30 km/h.
+ *
+ * `null` when either side is missing or the result rounds to nothing, which
+ * is the caller's signal to use a typed speed instead.
+ */
+export function deriveSpeed(
+  durationSeconds: number | undefined,
+  distance: number | undefined,
+  distanceUnit: DistanceUnit | undefined,
+  speedUnit: SpeedUnit,
+): number | null {
+  if (
+    durationSeconds === undefined ||
+    distance === undefined ||
+    distanceUnit === undefined ||
+    durationSeconds <= 0 ||
+    distance <= 0
+  ) {
+    return null;
+  }
+  const kilometres = distance * KILOMETRES_PER[distanceUnit];
+  const perHour = kilometres / (durationSeconds / 3600);
+  const inUnit = speedUnit === "mph" ? perHour / KILOMETRES_PER.mi : perHour;
+  const rounded = Math.round(inUnit * 10) / 10;
+  return rounded > 0 && rounded <= 1000 ? rounded : null;
+}
+
 /** `7:30` and `1:05:00` and a bare `450`, all to seconds. */
 function readClock(value: string | undefined, max: number): number | null {
   const text = (value ?? "").trim();
@@ -515,6 +603,19 @@ function readInteger(
 ): number | null {
   const parsed = readNumber(value, min, max);
   return parsed === null || !Number.isInteger(parsed) ? null : parsed;
+}
+
+const WATTS_MESSAGE = `Watts are a whole number from 1 to ${MAX_WATTS}.`;
+
+/** Blank is no watts; anything typed must be a whole number of them. */
+function readWatts(value: string | undefined): number | null | "invalid" {
+  if ((value ?? "").trim() === "") return null;
+  return readInteger(value, 1, MAX_WATTS) ?? "invalid";
+}
+
+function readSpeedUnit(value: string | undefined): SpeedUnit | null {
+  const text = (value ?? "").trim();
+  return text === "km/h" || text === "mph" ? text : null;
 }
 
 function readIntensity(value: string | undefined) {

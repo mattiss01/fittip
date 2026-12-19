@@ -6741,14 +6741,48 @@ begin
       'distance',
       'distance_unit',
       'pace_seconds_per_unit',
-      'pace_unit'
+      'pace_unit',
+      'speed',
+      'speed_unit',
+      'watts'
     ] <> '{}'::jsonb
       or not (
         p_value ? 'duration_seconds'
         or p_value ? 'distance'
         or p_value ? 'pace_seconds_per_unit'
+        or p_value ? 'speed'
       ) then
       return false;
+    end if;
+
+    -- The third field is a pace or a speed, never both.
+    if (p_value ? 'pace_seconds_per_unit' or p_value ? 'pace_unit')
+      and (p_value ? 'speed' or p_value ? 'speed_unit') then
+      return false;
+    end if;
+
+    if p_value ? 'speed' then
+      if jsonb_typeof(p_value -> 'speed') is distinct from 'number'
+        or jsonb_typeof(p_value -> 'speed_unit') is distinct from 'string' then
+        return false;
+      end if;
+      v_first := (p_value ->> 'speed')::numeric;
+      if v_first <= 0 or v_first > 1000
+        or p_value ->> 'speed_unit' not in ('km/h', 'mph') then
+        return false;
+      end if;
+    elsif p_value ? 'speed_unit' then
+      return false;
+    end if;
+
+    if p_value ? 'watts' then
+      if jsonb_typeof(p_value -> 'watts') is distinct from 'number' then
+        return false;
+      end if;
+      v_first := (p_value ->> 'watts')::numeric;
+      if v_first <> trunc(v_first) or v_first not between 1 and 3000 then
+        return false;
+      end if;
     end if;
 
     if p_value ? 'duration_seconds' then
@@ -6801,7 +6835,8 @@ begin
     if p_value - array[
       'duration_minutes',
       'intensity',
-      'perceived_effort'
+      'perceived_effort',
+      'watts'
     ] <> '{}'::jsonb
       or jsonb_typeof(p_value -> 'duration_minutes') is distinct from 'number' then
       return false;
@@ -6825,6 +6860,16 @@ begin
       end if;
       v_second := (p_value ->> 'perceived_effort')::numeric;
       if v_second <> trunc(v_second) or v_second not between 1 and 10 then
+        return false;
+      end if;
+    end if;
+
+    if p_value ? 'watts' then
+      if jsonb_typeof(p_value -> 'watts') is distinct from 'number' then
+        return false;
+      end if;
+      v_third := (p_value ->> 'watts')::numeric;
+      if v_third <> trunc(v_third) or v_third not between 1 and 3000 then
         return false;
       end if;
     end if;
