@@ -162,6 +162,25 @@ describe("what the server would refuse, said in words first", () => {
     });
   });
 
+  it("reads a decimal comma as a dot, as a German phone keyboard types it", () => {
+    expect(
+      build("time_distance_pace", { distance: "8,5", distance_unit: "km" }),
+    ).toEqual({
+      ok: true,
+      measurement: { distance: 8.5, distance_unit: "km" },
+    });
+    expect(build("sets_reps_load", {}, [{ sets: "3", load: "22,5" }])).toEqual({
+      ok: true,
+      measurement: { groups: [{ sets: 3, load: 22.5 }], load_unit: "kg" },
+    });
+  });
+
+  it("refuses a number with two separators rather than guessing", () => {
+    expect(
+      build("time_distance_pace", { distance: "1,000.5", distance_unit: "km" }),
+    ).toEqual({ ok: false, message: expect.any(String) });
+  });
+
   it("takes minutes with no intensity", () => {
     // The owner asked on 25 Sep 2026 that intensity not be mandatory.
     expect(build("duration_intensity", { duration_minutes: "40" })).toEqual({

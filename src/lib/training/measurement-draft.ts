@@ -497,7 +497,11 @@ function readNumber(
   min: number,
   max: number,
 ): number | null {
-  const text = (value ?? "").trim();
+  // A decimal comma is the dot's equal: a German or Austrian phone keyboard
+  // offers only "," on its decimal pad, so "8,5" km is what the owner can type
+  // (19 Dec 2026). One separator at most, so "1,000.5" still refuses rather
+  // than being guessed at.
+  const text = (value ?? "").trim().replace(",", ".");
   if (text === "" || !/^-?\d*\.?\d+$/.test(text)) return null;
   const parsed = Number(text);
   if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
