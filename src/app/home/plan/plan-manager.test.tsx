@@ -968,6 +968,26 @@ describe("PlanManager", () => {
     expect(day(TODAY).querySelectorAll("[data-session-card]")).toHaveLength(1);
   });
 
+  // Owner, 21 Dec 2026: training done without a plan counts on the week tile.
+  it("adds an unplanned log's minutes to its week tile", () => {
+    renderManager(INITIAL_PLAN_ACTION_STATE, [session()], {
+      unplannedLogs: [
+        {
+          completionId: "7f000000-0000-4000-8000-0000000000d1",
+          localDate: TODAY,
+          title: "Evening swim",
+          sport: "Swimming",
+          durationMinutes: 40,
+        },
+      ],
+    });
+    const tile = screen.getByRole("button", {
+      name: "Week of Mon 17 Aug, 1 h planned, 40 min logged unplanned",
+    });
+
+    expect(tile.textContent).toContain("1 h 40");
+  });
+
   it("places a timed unplanned log by its start, among the sessions", () => {
     renderManager(
       INITIAL_PLAN_ACTION_STATE,
