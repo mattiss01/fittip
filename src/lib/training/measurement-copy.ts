@@ -34,7 +34,7 @@ export const MEASUREMENT_MODE_COPY: Record<
   },
   time_distance_pace: {
     label: "Time, distance and pace",
-    hint: "Running, riding, swimming — any two of time, distance and pace or speed, with watts if you have them.",
+    hint: "Running, riding, swimming — any two of time, distance and pace or speed.",
   },
   duration_intensity: {
     label: "Duration and intensity",
@@ -74,6 +74,19 @@ export const PACE_UNIT_COPY: Record<PaceUnit, string> = {
 
 /** Riding reads in speed, not pace (owner, 19 Dec 2026). */
 export const SPEED_UNIT_COPY: Record<SpeedUnit, string> = {
+  "km/h": "km/h",
+  mph: "mph",
+};
+
+/**
+ * The third field's unit as its switch shows it, short enough to sit inside
+ * the input (owner, 21 Dec 2026).
+ */
+export const THIRD_FIELD_UNIT_SHORT: Record<PaceUnit | SpeedUnit, string> = {
+  "sec/km": "/km",
+  "sec/mi": "/mi",
+  "sec/100m": "/100 m",
+  "sec/100yd": "/100 yd",
   "km/h": "km/h",
   mph: "mph",
 };

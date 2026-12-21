@@ -477,6 +477,9 @@ function readTarget(
   // The flat form is readable history, not something to write; the grammar
   // cannot produce it, so a body carrying it did not come through the grammar.
   if (mode === "sets_reps_load" && !("groups" in present)) return undefined;
+  // Watts on a time, distance and pace target are readable history too (owner,
+  // 21 Dec 2026); the prompt keeps them to duration and intensity.
+  if (mode === "time_distance_pace" && "watts" in present) return undefined;
 
   try {
     return parseTrainingMeasurement(mode, present);

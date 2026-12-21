@@ -1173,7 +1173,7 @@ export const COACH_AI_FIXTURE_CASES: readonly CoachAIFixtureCase[] = [
     note: "The A7-2 baseline: a library link, a new activity, grammar-shaped targets.",
   },
   {
-    name: "session_activity_ride_with_speed_and_watts",
+    name: "session_activity_ride_with_speed",
     operation: "fill_session_activities",
     body: sessionActivitiesBody((body) => {
       body.activities[1].measurementMode = "time_distance_pace";
@@ -1181,12 +1181,41 @@ export const COACH_AI_FIXTURE_CASES: readonly CoachAIFixtureCase[] = [
         duration_seconds: 3600,
         speed: 28.5,
         speed_unit: "km/h",
-        watts: 200,
       });
     }),
     context: COACH_AI_FIXTURE_SESSION_CONTEXT,
     expected: { outcome: "accepted" },
-    note: "A ride reads in km/h and watts, not pace (owner, 19 Dec 2026).",
+    note: "A ride reads in km/h, not pace (owner, 19 Dec 2026).",
+  },
+  {
+    name: "session_activity_trainer_with_watts",
+    operation: "fill_session_activities",
+    body: sessionActivitiesBody((body) => {
+      body.activities[1].measurementMode = "duration_intensity";
+      body.activities[1].target = grammarTarget({
+        duration_minutes: 45,
+        watts: 180,
+      });
+    }),
+    context: COACH_AI_FIXTURE_SESSION_CONTEXT,
+    expected: { outcome: "accepted" },
+    note: "Watts sit beside minutes, as on a spinning bike (owner, 21 Dec 2026).",
+  },
+  {
+    name: "session_activity_watts_with_distance",
+    operation: "fill_session_activities",
+    body: sessionActivitiesBody((body) => {
+      body.activities[1].measurementMode = "time_distance_pace";
+      body.activities[1].target = grammarTarget({
+        duration_seconds: 3600,
+        distance: 30,
+        distance_unit: "km",
+        watts: 200,
+      });
+    }),
+    context: COACH_AI_FIXTURE_SESSION_CONTEXT,
+    expected: { outcome: "rejected", reason: "schema" },
+    note: "Watts belong to duration and intensity alone (owner, 21 Dec 2026).",
   },
   {
     name: "session_activity_pace_and_speed",

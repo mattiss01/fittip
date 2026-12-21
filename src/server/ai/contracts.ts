@@ -60,7 +60,10 @@ export const COACH_AI_PROMPT_VERSIONS = {
   // 19 Dec 2026: a target may carry watts (duration and intensity, time,
   // distance and pace) and a speed in km/h or mph instead of a pace; watts
   // only where the athlete's history or note shows power (owner).
-  fill_session_activities: "session-activities-v1.9-2026-12-19",
+  // 21 Dec 2026: watts belong to duration and intensity alone (owner: with a
+  // distance there is seldom a power meter); a time, distance and pace target
+  // carrying them is refused.
+  fill_session_activities: "session-activities-v1.10-2026-12-21",
 } as const satisfies Record<CoachAIOperation, string>;
 
 /** The two runtimes ADR-006 and M0-06A permit. Nothing else may ever call out. */

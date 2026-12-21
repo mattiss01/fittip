@@ -9,11 +9,8 @@ import {
   DISTANCE_UNITS,
   INTENSITIES,
   LOAD_UNITS,
-  PACE_UNITS,
-  SPEED_UNITS,
   TRAINING_MEASUREMENT_MODES,
   isSpeedUnit,
-  type PaceUnit,
   type TrainingMeasurementMode,
 } from "@/lib/training/measurement";
 import {
@@ -24,14 +21,18 @@ import {
   MEASUREMENT_MODE_COPY,
   PACE_UNIT_COPY,
   SPEED_UNIT_COPY,
+  THIRD_FIELD_UNIT_SHORT,
 } from "@/lib/training/measurement-copy";
 import {
   buildMeasurement,
-  derivePace,
-  deriveSpeed,
   emptyIntervalBlock,
   emptySetGroup,
+  derivePace,
+  deriveSpeed,
+  thirdFieldCycle,
+  thirdFieldUnit,
   writeClock,
+  type ThirdFieldUnit,
   type IntervalBlockDraft,
   type MeasurementDraft,
   type SetGroupDraft,
@@ -274,42 +275,48 @@ export function MeasurementFields({
   }
 
   if (mode === "time_distance_pace") {
-    // The third field is a pace or a speed (owner, 19 Dec 2026), and its
-    // unit says which: riding reads in km/h, running and swimming in pace.
-    const speedUnit = isSpeedUnit(draft.fields.pace_unit)
-      ? draft.fields.pace_unit
-      : undefined;
+    // The third field is a pace or a speed (owner, 19 Dec 2026), its unit
+    // following the distance's and switched in place rather than picked from
+    // a menu of six (owner, 21 Dec 2026): riding reads in km/h, running and
+    // swimming in pace.
+    const unit = thirdFieldUnit(
+      draft.fields.pace_unit,
+      draft.fields.distance_unit,
+    );
+    const cycle = thirdFieldCycle(
+      draft.fields.pace_unit,
+      draft.fields.distance_unit,
+    );
+    const next = cycle[(cycle.indexOf(unit) + 1) % cycle.length];
+    const speed = isSpeedUnit(unit);
     const built = buildMeasurement(mode, draft);
     const measured =
       built.ok && built.measurement !== null && "distance" in built.measurement
         ? built.measurement
         : null;
-    let derivedText: string | null = null;
-    // A worked-out pace is in the unit that matches the distance (per 100 m
-    // for a swim in metres), so the select shows that unit rather than one
-    // the value is not in. Choosing a speed unit still switches to speed.
-    let derivedPaceUnit: PaceUnit | null = null;
-    if (measured !== null && speedUnit !== undefined) {
-      const speed = deriveSpeed(
+    // Worked out from the time and the distance, so nobody types it twice;
+    // where that fails (a distance typed as 0.001) the typed value stands and
+    // the field stays open.
+    let derived: string | null = null;
+    if (measured !== null && isSpeedUnit(unit)) {
+      const value = deriveSpeed(
         measured.duration_seconds,
         measured.distance,
         measured.distance_unit,
-        speedUnit,
+        unit,
       );
-      if (speed !== null)
-        derivedText = `${speed} ${SPEED_UNIT_COPY[speedUnit]}`;
-    } else if (measured !== null) {
-      const pace = derivePace(
+      if (value !== null) derived = String(value);
+    } else if (measured !== null && !isSpeedUnit(unit)) {
+      const value = derivePace(
         measured.duration_seconds,
         measured.distance,
         measured.distance_unit,
+        unit,
       );
-      if (pace !== null) {
-        derivedText = `${writeClock(pace.seconds)} ${PACE_UNIT_COPY[pace.unit]}`;
-        derivedPaceUnit = pace.unit;
-      }
+      if (value !== null) derived = writeClock(value.seconds);
     }
-    const thirdLabel = speedUnit === undefined ? "Pace" : "Speed";
+    const unitName = (value: ThirdFieldUnit) =>
+      isSpeedUnit(value) ? SPEED_UNIT_COPY[value] : PACE_UNIT_COPY[value];
     return (
       <div className={styles.targetGrid}>
         <div className={styles.field}>
@@ -328,48 +335,34 @@ export function MeasurementFields({
         <div className={styles.field}>
           <label htmlFor={`${idPrefix}-distance_unit`}>Unit</label>
           <select {...bind("distance_unit")}>
-            {DISTANCE_UNITS.map((unit) => (
-              <option key={unit} value={unit}>
-                {DISTANCE_UNIT_COPY[unit]}
+            {DISTANCE_UNITS.map((option) => (
+              <option key={option} value={option}>
+                {DISTANCE_UNIT_COPY[option]}
               </option>
             ))}
           </select>
         </div>
         <div className={styles.field}>
-          <label htmlFor={`${idPrefix}-pace`}>{thirdLabel}</label>
-          <input
-            {...bind("pace")}
-            inputMode={speedUnit === undefined ? "text" : "decimal"}
-            placeholder={speedUnit === undefined ? "4:45" : "28"}
-            readOnly={derivedText !== null}
-            value={derivedText ?? draft.fields.pace ?? ""}
-          />
+          <label htmlFor={`${idPrefix}-pace`}>{speed ? "Speed" : "Pace"}</label>
+          <span className={styles.unitInput}>
+            <input
+              {...bind("pace")}
+              inputMode={speed ? "decimal" : "text"}
+              placeholder={speed ? "28" : "4:45"}
+              readOnly={derived !== null}
+              value={derived ?? draft.fields.pace ?? ""}
+            />
+            <button
+              className={styles.unitSwitch}
+              type="button"
+              aria-label={`${speed ? "Speed" : "Pace"} in ${unitName(unit)}. Switch to ${unitName(next)}`}
+              onClick={() => onDraftChange("pace_unit", next)}
+            >
+              {THIRD_FIELD_UNIT_SHORT[unit]}
+            </button>
+          </span>
         </div>
-        {/* Visible even when the value is worked out: it is also the choice
-            between a pace and a speed. */}
-        <div className={styles.field}>
-          <label htmlFor={`${idPrefix}-pace_unit`}>Pace or speed</label>
-          <select
-            {...bind("pace_unit")}
-            value={derivedPaceUnit ?? draft.fields.pace_unit ?? ""}
-          >
-            {PACE_UNITS.map((unit) => (
-              <option key={unit} value={unit}>
-                {PACE_UNIT_COPY[unit]}
-              </option>
-            ))}
-            {SPEED_UNITS.map((unit) => (
-              <option key={unit} value={unit}>
-                {SPEED_UNIT_COPY[unit]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={styles.field}>
-          <label htmlFor={`${idPrefix}-watts`}>Watts</label>
-          <input {...bind("watts")} inputMode="numeric" placeholder="200" />
-        </div>
-        {derivedText === null ? null : (
+        {derived === null ? null : (
           <p className={styles.hintWide}>{ACTIVITY_COPY.derived}</p>
         )}
       </div>

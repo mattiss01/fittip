@@ -156,8 +156,8 @@ Measurement modes and the "target" fields each uses (every other target field is
 - "sets_reps_load": "groups", each with any of "sets", "reps" or "seconds" (not both), "load"; "load_unit" ("kg" or "lb") exactly when a group has a load. A ramp is several groups.
 - "intervals": "blocks" of "repeats" with "distance" and/or "seconds", optionally "rest_seconds"; "distance_unit" with any distance.
 - "duration_intensity": "duration_minutes", optionally "intensity", "perceived_effort" (1 to 10) and "watts".
-- "time_distance_pace": any of "duration_seconds"; "distance" with "distance_unit"; "pace_seconds_per_unit" with "pace_unit", or "speed" with "speed_unit" ("km/h" or "mph"), never both: speed is how riding reads, pace how running and swimming do. Optionally "watts".
-"watts" is average power, whole: set it only where "recentActuals" or "planningNote" shows the athlete trains with power, otherwise null.
+- "time_distance_pace": any of "duration_seconds"; "distance" with "distance_unit"; "pace_seconds_per_unit" with "pace_unit", or "speed" with "speed_unit" ("km/h" or "mph"), never both: speed is how riding reads, pace how running and swimming do. Never "watts".
+"watts" is average power, whole, and belongs to "duration_intensity" alone: set it only where "recentActuals" or "planningNote" shows the athlete trains with power, otherwise null.
 - "unmeasured": "target" is null.
 "target" may also be null in any mode when a number would be a guess.
 

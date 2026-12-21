@@ -490,6 +490,45 @@
   outline-offset: 1px;
 }
 
+/* The third field's unit, switched in place inside it (owner, 21 Dec 2026). */
+.unitInput {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.unitInput input {
+  width: 100%;
+  padding-right: 4.2rem;
+}
+
+.unitSwitch {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  min-width: 2.75rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--ledger-rule);
+  border-radius: var(--radius-pill);
+  background: var(--ledger-paper);
+  color: var(--ledger-ink);
+  font: 700 0.72rem var(--font-mono);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.unitSwitch:hover {
+  background: var(--ledger-wash);
+}
+
+.unitSwitch:focus-visible {
+  outline: 3px solid var(--ledger-ink);
+  outline-offset: 1px;
+}
+
 /* Interval blocks (ADR-038): four short inputs and a remove. */
 .blockHeadings,
 .blockRow {

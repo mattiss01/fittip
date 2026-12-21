@@ -88,4 +88,44 @@ describe("MeasurementFields", () => {
       RAMP[1],
     ]);
   });
+
+  // Owner, 21 Dec 2026: no menu of six; the unit sits in the field as a
+  // switch, following the distance's, and watts are not offered here.
+  it("switches the third field between pace and speed in place", () => {
+    const onDraftChange = vi.fn();
+    const draft = emptyDraft("time_distance_pace");
+    const { rerender } = render(
+      <MeasurementFields
+        idPrefix="t"
+        mode="time_distance_pace"
+        draft={draft}
+        validityRef={createRef()}
+        onDraftChange={onDraftChange}
+        onGroupsChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText("Watts")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Pace in per km. Switch to km/h" }),
+    );
+    expect(onDraftChange).toHaveBeenCalledWith("pace_unit", "km/h");
+
+    rerender(
+      <MeasurementFields
+        idPrefix="t"
+        mode="time_distance_pace"
+        draft={{
+          ...draft,
+          fields: { ...draft.fields, distance_unit: "mi", pace_unit: "mph" },
+        }}
+        validityRef={createRef()}
+        onDraftChange={onDraftChange}
+        onGroupsChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText("Speed")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Speed in mph. Switch to per mile" }),
+    ).toBeTruthy();
+  });
 });
