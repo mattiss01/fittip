@@ -491,9 +491,7 @@ export function PlanManager({
             className={w.tile}
             aria-current={index === weekIndex ? "true" : undefined}
             data-initial={index === initialWeekIndex ? "" : undefined}
-            aria-label={`Week of ${dayLabel(candidate.start)}, ${formatPlannedTime(
-              plannedMinutes(candidate, sessions),
-            )} planned`}
+            aria-label={tileLabel(candidate, sessions, logCards)}
             data-week-start={candidate.start}
             onClick={() => goToWeek(index)}
           >
@@ -506,16 +504,20 @@ export function PlanManager({
               {candidate.days.map((day) => (
                 <span
                   key={day.date}
-                  data-load={dayLoad(
-                    activeOn(onDate(day.date)).map(
+                  data-load={dayLoad([
+                    ...activeOn(onDate(day.date)).map(
                       (session) => session.expectedDurationMinutes,
                     ),
-                  )}
+                    ...logsOn(day.date).map(unplannedMinutes),
+                  ])}
                 />
               ))}
             </span>
             <span className={w.tileSum}>
-              {formatPlannedTime(plannedMinutes(candidate, sessions))}
+              {formatPlannedTime(
+                plannedMinutes(candidate, sessions) +
+                  loggedMinutes(candidate, logCards),
+              )}
             </span>
           </button>
         ))}
@@ -1117,6 +1119,37 @@ function plannedMinutes(week: PlanWeek, sessions: PlanCardView[]) {
         session.localDate >= week.start && session.localDate <= week.end,
     ),
   ).reduce((sum, session) => sum + (session.expectedDurationMinutes ?? 0), 0);
+}
+
+/**
+ * Training done without a plan counts on the week tiles too (owner, 21 Dec
+ * 2026): its bar grows by the minutes the log gives, and the tile's sum adds
+ * them. A log that gives none still lifts its day one step, as a planned
+ * session with no duration does.
+ */
+function unplannedMinutes(card: PlanCardView) {
+  return card.log?.durationMinutes ?? null;
+}
+
+function loggedMinutes(week: PlanWeek, logCards: PlanCardView[]) {
+  return logCards
+    .filter(
+      (card) => card.localDate >= week.start && card.localDate <= week.end,
+    )
+    .reduce((sum, card) => sum + (unplannedMinutes(card) ?? 0), 0);
+}
+
+/** The tile's name says which of its minutes are planned and which logged. */
+function tileLabel(
+  week: PlanWeek,
+  sessions: PlanCardView[],
+  logCards: PlanCardView[],
+) {
+  const planned = `${formatPlannedTime(plannedMinutes(week, sessions))} planned`;
+  const logged = loggedMinutes(week, logCards);
+  return `Week of ${dayLabel(week.start)}, ${planned}${
+    logged === 0 ? "" : `, ${formatPlannedTime(logged)} logged unplanned`
+  }`;
 }
 
 /** Week totals say "planned", never done. */
