@@ -87,7 +87,6 @@ export const MEASUREMENT_FIELDS: Record<TrainingMeasurementMode, string[]> = {
     "distance_unit",
     "pace",
     "pace_unit",
-    "watts",
   ],
   duration_intensity: ["duration_minutes", "intensity", "watts"],
   intervals: ["distance_unit"],
@@ -117,10 +116,9 @@ export function emptyDraft(mode: TrainingMeasurementMode): MeasurementDraft {
   // load of 60 with no unit is refused by the server, and "60 what?" is not a
   // question the owner should be asked when kg is right nine times in ten.
   if (mode === "sets_reps_load") fields.load_unit = "kg";
-  if (mode === "time_distance_pace") {
-    fields.distance_unit = "km";
-    fields.pace_unit = "sec/km";
-  }
+  // The third field's unit is left unchosen, so it starts in the distance
+  // unit's own: per km for km, per 100 m for metres (`thirdFieldUnit`).
+  if (mode === "time_distance_pace") fields.distance_unit = "km";
   // Intervals are most often track or pool repeats, measured in metres.
   if (mode === "intervals") fields.distance_unit = "m";
   return {
@@ -171,10 +169,6 @@ export function draftFromMeasurement(
   } else {
     if (measurement.duration_seconds !== undefined)
       fields.duration = writeClock(measurement.duration_seconds);
-    if (measurement.distance !== undefined) {
-      fields.distance = String(measurement.distance);
-      fields.distance_unit = measurement.distance_unit ?? "km";
-    }
     if (measurement.pace_seconds_per_unit !== undefined) {
       fields.pace = writeClock(measurement.pace_seconds_per_unit);
       fields.pace_unit = measurement.pace_unit ?? "sec/km";
@@ -184,8 +178,16 @@ export function draftFromMeasurement(
       fields.pace = String(measurement.speed);
       fields.pace_unit = measurement.speed_unit ?? "km/h";
     }
-    if (measurement.watts !== undefined)
-      fields.watts = String(measurement.watts);
+    // The third field's unit follows the distance's (owner, 21 Dec 2026), so
+    // a pace with no distance brings its own: a swim's 1:50 per 100 m stays
+    // per 100 m rather than being read again as per km.
+    fields.distance_unit =
+      measurement.distance_unit ?? DISTANCE_UNIT_OF[fields.pace_unit];
+    if (measurement.distance !== undefined)
+      fields.distance = String(measurement.distance);
+    // Watts left this mode on 21 Dec 2026 (owner: with a distance there is
+    // seldom a power meter). One stored before is still read and described,
+    // but the form does not offer it, so saving an edit drops it.
   }
   return draft;
 }
@@ -249,7 +251,8 @@ export function buildMeasurement(
       // A speed unit in the third field (owner, 19 Dec 2026) asks for speed
       // instead, derived the same way: a 60 min, 30 km ride is 30 km/h, not
       // 2:00 per km. Stored as a speed, never converted into a pace.
-      const speedUnit = readSpeedUnit(fields.pace_unit);
+      const unit = thirdFieldUnit(fields.pace_unit, fields.distance_unit);
+      const speedUnit = isSpeedUnit(unit) ? unit : null;
       if (speedUnit !== null) {
         const derivedSpeed = deriveSpeed(
           measurement.duration_seconds,
@@ -268,10 +271,12 @@ export function buildMeasurement(
           measurement.speed_unit = speedUnit;
         }
       } else {
+        const paceUnit = unit as PaceUnit;
         const derived = derivePace(
           measurement.duration_seconds,
           measurement.distance,
           measurement.distance_unit,
+          paceUnit,
         );
         if (derived !== null) {
           measurement.pace_seconds_per_unit = derived.seconds;
@@ -281,20 +286,8 @@ export function buildMeasurement(
           if (pace === null)
             return { ok: false, message: "Pace reads as 4:45." };
           measurement.pace_seconds_per_unit = pace;
-          measurement.pace_unit = readPaceUnit(fields.pace_unit);
+          measurement.pace_unit = paceUnit;
         }
-      }
-      const watts = readWatts(fields.watts);
-      if (watts === "invalid") return { ok: false, message: WATTS_MESSAGE };
-      if (watts !== null) {
-        // Watts measure nothing on their own here: the database wants a time,
-        // a distance, a pace or a speed beside them.
-        if (Object.keys(measurement).length === 0)
-          return {
-            ok: false,
-            message: "Add a time, distance, pace or speed to the watts.",
-          };
-        measurement.watts = watts;
       }
       return { ok: true, measurement };
     }
@@ -478,10 +471,71 @@ function readWholeClock(value: string, max: number): number | null {
     : seconds;
 }
 
+export type ThirdFieldUnit = PaceUnit | SpeedUnit;
+
 /**
- * Seconds per distance unit, in the pace unit that matches the distance the
- * owner gave. Metres and yards pace per hundred, which is how swimming reads;
- * kilometres and miles pace per one, which is how running does.
+ * The units the third field offers for a distance unit, first the one it
+ * starts in (owner, 21 Dec 2026: no menu of six, a small switch whose unit
+ * follows the distance). Kilometres and miles pace per one, which is how
+ * running reads; metres and yards per hundred, which is how swimming does,
+ * with a per-km or per-mile pace beside it for a track; and each has the
+ * speed riding reads in.
+ */
+export const THIRD_FIELD_UNITS: Record<
+  DistanceUnit,
+  readonly ThirdFieldUnit[]
+> = {
+  km: ["sec/km", "km/h"],
+  mi: ["sec/mi", "mph"],
+  m: ["sec/100m", "sec/km", "km/h"],
+  yd: ["sec/100yd", "sec/mi", "mph"],
+};
+
+/** The distance unit a pace or speed belongs with, for one given alone. */
+const DISTANCE_UNIT_OF: Record<string, DistanceUnit> = {
+  "sec/km": "km",
+  "km/h": "km",
+  "sec/mi": "mi",
+  mph: "mi",
+  "sec/100m": "m",
+  "sec/100yd": "yd",
+};
+
+/**
+ * The unit the third field is in: the chosen one where the distance unit
+ * offers it, otherwise the distance unit's own pace or speed, whichever was
+ * chosen. So changing kilometres to miles turns a per-km pace into a per-mile
+ * one, and km/h into mph.
+ */
+export function thirdFieldUnit(
+  chosen: string | undefined,
+  distanceUnit: string | undefined,
+): ThirdFieldUnit {
+  const offered = THIRD_FIELD_UNITS[readDistanceUnit(distanceUnit)];
+  const match = offered.find((unit) => unit === chosen);
+  if (match !== undefined) return match;
+  return isSpeedUnit(chosen ?? "") ? offered[offered.length - 1] : offered[0];
+}
+
+const KILOMETRES_PER: Record<DistanceUnit, number> = {
+  m: 0.001,
+  km: 1,
+  mi: 1.609344,
+  yd: 0.0009144,
+};
+
+/** How far one pace unit is, in kilometres. */
+const PACE_KILOMETRES: Record<PaceUnit, number> = {
+  "sec/km": 1,
+  "sec/mi": KILOMETRES_PER.mi,
+  "sec/100m": 0.1,
+  "sec/100yd": KILOMETRES_PER.yd * 100,
+};
+
+/**
+ * Seconds per pace unit, from a time and a distance in any unit. Without a
+ * unit asked for, the one that matches the distance: per 100 m for metres,
+ * per km for kilometres.
  *
  * `null` when either side is missing or the distance is zero, which is the
  * caller's signal to use a typed pace instead.
@@ -490,6 +544,7 @@ export function derivePace(
   durationSeconds: number | undefined,
   distance: number | undefined,
   distanceUnit: DistanceUnit | undefined,
+  paceUnit?: PaceUnit,
 ): { seconds: number; unit: PaceUnit } | null {
   if (
     durationSeconds === undefined ||
@@ -499,28 +554,13 @@ export function derivePace(
   ) {
     return null;
   }
-  const per100 = distanceUnit === "m" || distanceUnit === "yd";
-  const seconds = Math.round(
-    per100 ? (durationSeconds / distance) * 100 : durationSeconds / distance,
-  );
+  const unit = paceUnit ?? (THIRD_FIELD_UNITS[distanceUnit][0] as PaceUnit);
+  const units =
+    (distance * KILOMETRES_PER[distanceUnit]) / PACE_KILOMETRES[unit];
+  const seconds = Math.round(durationSeconds / units);
   if (seconds < 1 || seconds > 86400) return null;
-  const unit: PaceUnit =
-    distanceUnit === "m"
-      ? "sec/100m"
-      : distanceUnit === "yd"
-        ? "sec/100yd"
-        : distanceUnit === "mi"
-          ? "sec/mi"
-          : "sec/km";
   return { seconds, unit };
 }
-
-const KILOMETRES_PER: Record<DistanceUnit, number> = {
-  m: 0.001,
-  km: 1,
-  mi: 1.609344,
-  yd: 0.0009144,
-};
 
 /**
  * Speed from a time and a distance, in the unit the owner chose whatever unit
@@ -615,11 +655,6 @@ function readWatts(value: string | undefined): number | null | "invalid" {
   return readInteger(value, 1, MAX_WATTS) ?? "invalid";
 }
 
-function readSpeedUnit(value: string | undefined): SpeedUnit | null {
-  const text = (value ?? "").trim();
-  return isSpeedUnit(text) ? text : null;
-}
-
 function readIntensity(value: string | undefined) {
   const text = (value ?? "").trim();
   return text === "easy" ||
@@ -630,14 +665,7 @@ function readIntensity(value: string | undefined) {
     : null;
 }
 
-function readDistanceUnit(value: string | undefined) {
+function readDistanceUnit(value: string | undefined): DistanceUnit {
   const text = (value ?? "").trim();
   return text === "m" || text === "mi" || text === "yd" ? text : "km";
-}
-
-function readPaceUnit(value: string | undefined) {
-  const text = (value ?? "").trim();
-  return text === "sec/mi" || text === "sec/100m" || text === "sec/100yd"
-    ? text
-    : "sec/km";
 }

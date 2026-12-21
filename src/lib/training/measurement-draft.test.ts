@@ -6,6 +6,7 @@ import {
   buildMeasurement,
   deriveSpeed,
   draftFromMeasurement,
+  thirdFieldUnit,
   emptyDraft,
   type IntervalBlockDraft,
   type SetGroupDraft,
@@ -488,6 +489,44 @@ describe("the editor and the server agree", () => {
   });
 });
 
+describe("the third field's unit follows the distance (owner, 21 Dec 2026)", () => {
+  it("starts in the distance unit's own pace, and keeps a speed a speed", () => {
+    expect(thirdFieldUnit(undefined, "km")).toBe("sec/km");
+    expect(thirdFieldUnit(undefined, "m")).toBe("sec/100m");
+    expect(thirdFieldUnit("sec/km", "mi")).toBe("sec/mi");
+    expect(thirdFieldUnit("km/h", "mi")).toBe("mph");
+    expect(thirdFieldUnit("mph", "km")).toBe("km/h");
+    // A track run in metres may still pace per km.
+    expect(thirdFieldUnit("sec/km", "m")).toBe("sec/km");
+  });
+
+  it("works a track pace out per km from metres", () => {
+    expect(
+      build("time_distance_pace", {
+        duration: "20:00",
+        distance: "5000",
+        distance_unit: "m",
+        pace_unit: "sec/km",
+      }),
+    ).toMatchObject({
+      ok: true,
+      measurement: { pace_seconds_per_unit: 240, pace_unit: "sec/km" },
+    });
+  });
+
+  it("brings a swim pace with no distance back per 100 m", () => {
+    const draft = draftFromMeasurement("time_distance_pace", {
+      pace_seconds_per_unit: 110,
+      pace_unit: "sec/100m",
+    });
+    expect(draft.fields.distance_unit).toBe("m");
+    expect(buildMeasurement("time_distance_pace", draft)).toEqual({
+      ok: true,
+      measurement: { pace_seconds_per_unit: 110, pace_unit: "sec/100m" },
+    });
+  });
+});
+
 describe("watts and speed (owner, 19 Dec 2026)", () => {
   it("works a ride out as km/h, not as a pace", () => {
     expect(
@@ -496,7 +535,6 @@ describe("watts and speed (owner, 19 Dec 2026)", () => {
         distance: "30",
         distance_unit: "km",
         pace_unit: "km/h",
-        watts: "200",
       }),
     ).toEqual({
       ok: true,
@@ -506,7 +544,6 @@ describe("watts and speed (owner, 19 Dec 2026)", () => {
         distance_unit: "km",
         speed: 30,
         speed_unit: "km/h",
-        watts: 200,
       },
     });
   });
@@ -555,20 +592,20 @@ describe("watts and speed (owner, 19 Dec 2026)", () => {
     ).toEqual({ ok: true, measurement: { duration_minutes: 45, watts: 180 } });
   });
 
-  it("refuses watts that are not whole, or alone", () => {
+  it("refuses watts that are not whole", () => {
     expect(
       build("duration_intensity", { duration_minutes: "45", watts: "180,5" }),
     ).toEqual({
       ok: false,
       message: "Watts are a whole number from 1 to 3000.",
     });
-    expect(build("time_distance_pace", { watts: "200" })).toEqual({
-      ok: false,
-      message: "Add a time, distance, pace or speed to the watts.",
-    });
   });
 
-  it("reads a speed and watts back into the form", () => {
+  // Owner, 21 Dec 2026: with a distance there is seldom a power meter.
+  it("offers no watts on time and distance, and drops a stored one on edit", () => {
+    expect(
+      build("time_distance_pace", { duration: "45:00", watts: "200" }),
+    ).toEqual({ ok: true, measurement: { duration_seconds: 2700 } });
     const draft = draftFromMeasurement("time_distance_pace", {
       duration_seconds: 2700,
       speed: 28.5,
@@ -579,8 +616,8 @@ describe("watts and speed (owner, 19 Dec 2026)", () => {
       duration: "45:00",
       pace: "28.5",
       pace_unit: "km/h",
-      watts: "210",
     });
+    expect(draft.fields.watts).toBeUndefined();
   });
 
   it("agrees with the server, which refuses a pace beside a speed", () => {
@@ -592,7 +629,6 @@ describe("watts and speed (owner, 19 Dec 2026)", () => {
           distance: "30",
           distance_unit: "km",
           pace_unit: "mph",
-          watts: "200",
         },
       ],
       ["duration_intensity", { duration_minutes: "45", watts: "180" }],
