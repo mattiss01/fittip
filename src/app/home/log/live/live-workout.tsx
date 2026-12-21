@@ -280,10 +280,11 @@ export function LiveWorkout({
             hold={activities.length < 2 ? undefined : hold(activity.key)}
             move={activities.length < 2 ? undefined : keys(activity.key)}
             onChange={(edit) => update(activity.key, edit)}
-            onRemove={
-              activity.plannedPosition === null
-                ? () => change(activities.filter((a) => a.key !== activity.key))
-                : undefined
+            // A planned activity can go too (owner, 21 Dec 2026): it is then
+            // simply not logged, as one never ticked is not. The plan itself
+            // is untouched, and the log steps after Finish still show it.
+            onRemove={() =>
+              change(activities.filter((a) => a.key !== activity.key))
             }
           />
         ))}
