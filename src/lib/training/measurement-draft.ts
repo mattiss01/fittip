@@ -39,6 +39,7 @@ import {
   isSpeedUnit,
   MAX_SPEED,
   MAX_WATTS,
+  PACE_UNITS,
   type TrainingMeasurement,
   type TrainingMeasurementMode,
 } from "@/lib/training/measurement";
@@ -502,19 +503,39 @@ const DISTANCE_UNIT_OF: Record<string, DistanceUnit> = {
 };
 
 /**
- * The unit the third field is in: the chosen one where the distance unit
- * offers it, otherwise the distance unit's own pace or speed, whichever was
- * chosen. So changing kilometres to miles turns a per-km pace into a per-mile
- * one, and km/h into mph.
+ * The unit the third field is in: the one chosen, whatever the distance unit,
+ * and only where none was chosen the distance unit's own pace. A chosen unit
+ * is never swapped for another, because the number beside it would keep its
+ * digits and change its meaning: a stored 25 mph beside 40 km, saved again as
+ * 25 km/h, would rewrite what was planned or done.
  */
 export function thirdFieldUnit(
   chosen: string | undefined,
   distanceUnit: string | undefined,
 ): ThirdFieldUnit {
+  if (isThirdFieldUnit(chosen)) return chosen;
+  return THIRD_FIELD_UNITS[readDistanceUnit(distanceUnit)][0];
+}
+
+/**
+ * What the switch steps through: the distance unit's own units, led by the
+ * chosen one where that is not among them, so a stored pairing stays
+ * reachable after a tap away from it.
+ */
+export function thirdFieldCycle(
+  chosen: string | undefined,
+  distanceUnit: string | undefined,
+): readonly ThirdFieldUnit[] {
   const offered = THIRD_FIELD_UNITS[readDistanceUnit(distanceUnit)];
-  const match = offered.find((unit) => unit === chosen);
-  if (match !== undefined) return match;
-  return isSpeedUnit(chosen ?? "") ? offered[offered.length - 1] : offered[0];
+  const unit = thirdFieldUnit(chosen, distanceUnit);
+  return offered.includes(unit) ? offered : [unit, ...offered];
+}
+
+function isThirdFieldUnit(value: string | undefined): value is ThirdFieldUnit {
+  return (
+    value !== undefined &&
+    (isSpeedUnit(value) || (PACE_UNITS as readonly string[]).includes(value))
+  );
 }
 
 const KILOMETRES_PER: Record<DistanceUnit, number> = {

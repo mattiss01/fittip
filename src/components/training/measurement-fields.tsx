@@ -11,7 +11,6 @@ import {
   LOAD_UNITS,
   TRAINING_MEASUREMENT_MODES,
   isSpeedUnit,
-  type DistanceUnit,
   type TrainingMeasurementMode,
 } from "@/lib/training/measurement";
 import {
@@ -28,7 +27,9 @@ import {
   buildMeasurement,
   emptyIntervalBlock,
   emptySetGroup,
-  THIRD_FIELD_UNITS,
+  derivePace,
+  deriveSpeed,
+  thirdFieldCycle,
   thirdFieldUnit,
   writeClock,
   type ThirdFieldUnit,
@@ -282,28 +283,38 @@ export function MeasurementFields({
       draft.fields.pace_unit,
       draft.fields.distance_unit,
     );
-    const offered = THIRD_FIELD_UNITS[
-      (draft.fields.distance_unit as DistanceUnit) ?? "km"
-    ] ?? [unit];
-    const next = offered[(offered.indexOf(unit) + 1) % offered.length];
+    const cycle = thirdFieldCycle(
+      draft.fields.pace_unit,
+      draft.fields.distance_unit,
+    );
+    const next = cycle[(cycle.indexOf(unit) + 1) % cycle.length];
     const speed = isSpeedUnit(unit);
     const built = buildMeasurement(mode, draft);
     const measured =
       built.ok && built.measurement !== null && "distance" in built.measurement
         ? built.measurement
         : null;
-    // Worked out from the time and the distance, so nobody types it twice.
+    // Worked out from the time and the distance, so nobody types it twice;
+    // where that fails (a distance typed as 0.001) the typed value stands and
+    // the field stays open.
     let derived: string | null = null;
-    if (
-      measured?.speed !== undefined &&
-      measured.duration_seconds !== undefined
-    )
-      derived = String(measured.speed);
-    if (
-      measured?.pace_seconds_per_unit !== undefined &&
-      measured.duration_seconds !== undefined
-    )
-      derived = writeClock(measured.pace_seconds_per_unit);
+    if (measured !== null && isSpeedUnit(unit)) {
+      const value = deriveSpeed(
+        measured.duration_seconds,
+        measured.distance,
+        measured.distance_unit,
+        unit,
+      );
+      if (value !== null) derived = String(value);
+    } else if (measured !== null && !isSpeedUnit(unit)) {
+      const value = derivePace(
+        measured.duration_seconds,
+        measured.distance,
+        measured.distance_unit,
+        unit,
+      );
+      if (value !== null) derived = writeClock(value.seconds);
+    }
     const unitName = (value: ThirdFieldUnit) =>
       isSpeedUnit(value) ? SPEED_UNIT_COPY[value] : PACE_UNIT_COPY[value];
     return (

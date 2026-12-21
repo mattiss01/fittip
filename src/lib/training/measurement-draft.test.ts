@@ -6,6 +6,7 @@ import {
   buildMeasurement,
   deriveSpeed,
   draftFromMeasurement,
+  thirdFieldCycle,
   thirdFieldUnit,
   emptyDraft,
   type IntervalBlockDraft,
@@ -490,14 +491,30 @@ describe("the editor and the server agree", () => {
 });
 
 describe("the third field's unit follows the distance (owner, 21 Dec 2026)", () => {
-  it("starts in the distance unit's own pace, and keeps a speed a speed", () => {
+  it("starts in the distance unit's own pace, and keeps a chosen unit", () => {
     expect(thirdFieldUnit(undefined, "km")).toBe("sec/km");
-    expect(thirdFieldUnit(undefined, "m")).toBe("sec/100m");
-    expect(thirdFieldUnit("sec/km", "mi")).toBe("sec/mi");
-    expect(thirdFieldUnit("km/h", "mi")).toBe("mph");
-    expect(thirdFieldUnit("mph", "km")).toBe("km/h");
-    // A track run in metres may still pace per km.
+    expect(thirdFieldUnit("", "m")).toBe("sec/100m");
     expect(thirdFieldUnit("sec/km", "m")).toBe("sec/km");
+    expect(thirdFieldUnit("mph", "km")).toBe("mph");
+    expect(thirdFieldCycle(undefined, "km")).toEqual(["sec/km", "km/h"]);
+    // A stored pairing the switch would not offer stays reachable.
+    expect(thirdFieldCycle("mph", "km")).toEqual(["mph", "sec/km", "km/h"]);
+  });
+
+  // Review, 21 Dec 2026: the digits would stay and the meaning change.
+  it("saves a stored speed again in its own unit, whatever the distance's", () => {
+    const stored = {
+      distance: 40,
+      distance_unit: "km",
+      speed: 25,
+      speed_unit: "mph",
+    } as const;
+    expect(
+      buildMeasurement(
+        "time_distance_pace",
+        draftFromMeasurement("time_distance_pace", stored),
+      ),
+    ).toEqual({ ok: true, measurement: stored });
   });
 
   it("works a track pace out per km from metres", () => {

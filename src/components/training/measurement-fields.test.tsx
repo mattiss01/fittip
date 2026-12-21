@@ -116,7 +116,7 @@ describe("MeasurementFields", () => {
         mode="time_distance_pace"
         draft={{
           ...draft,
-          fields: { ...draft.fields, distance_unit: "mi", pace_unit: "km/h" },
+          fields: { ...draft.fields, distance_unit: "mi", pace_unit: "mph" },
         }}
         validityRef={createRef()}
         onDraftChange={onDraftChange}
