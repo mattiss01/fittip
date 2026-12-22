@@ -116,6 +116,47 @@ describe("server repository import boundary", () => {
 });
 
 /**
+ * A client made with a pending response skips the check for the Terms and the
+ * health consent before a write (`terms-write-gate.ts`), which only the auth
+ * routes may do, and nothing else may build a client of its own.
+ */
+describe("consent before every write", () => {
+  const src = join(process.cwd(), "src");
+  const sources = sourceFiles(src).filter(
+    (path) => !/\.test\.tsx?$/.test(path),
+  );
+
+  it("lets only the auth routes make an unchecked client", () => {
+    const authRoutes = join(src, "app", "auth");
+    const factory = join(src, "lib", "supabase", "server-user-client.ts");
+    const unchecked = sources.filter(
+      (path) =>
+        path !== factory &&
+        /createServerUserClient\(\s*[^)\s]/.test(readFileSync(path, "utf8")),
+    );
+    expect(unchecked.length).toBeGreaterThan(0);
+    for (const path of unchecked) {
+      expect(path.startsWith(authRoutes)).toBe(true);
+    }
+  });
+
+  it("builds server clients only in the factory and the proxy", () => {
+    expect(
+      sources
+        .filter((path) =>
+          /createServerClient[<(]/.test(readFileSync(path, "utf8")),
+        )
+        .sort(),
+    ).toEqual(
+      [
+        join(src, "lib", "supabase", "server-user-client.ts"),
+        join(src, "proxy.ts"),
+      ].sort(),
+    );
+  });
+});
+
+/**
  * M3-01 adds `src/server/ai`, the module that decides what user data may ever
  * leave this system. Two invariants protect it: the browser cannot import it,
  * and inside it only the owner seam may reach the database.
