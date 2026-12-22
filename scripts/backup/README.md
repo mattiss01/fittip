@@ -39,8 +39,10 @@ writes its console output to `%LOCALAPPDATA%\FitTip\task-output.txt`.
    - **When:** weekly, Monday 09:00, and as soon as possible after a missed start.
    - **Who:** runs as the owner, only while logged on, with least privilege, and only with a
      network connection.
-   - **What:** `cmd.exe /c npm.cmd run backup > "%LOCALAPPDATA%\FitTip\task-output.txt" 2>&1`,
-     in the repository folder.
+   - **What:** `C:\Windows\System32\conhost.exe`, with the arguments
+     `--headless C:\Windows\System32\cmd.exe /c npm.cmd run backup > "%LOCALAPPDATA%\FitTip\task-output.txt" 2>&1`,
+     in the repository folder. Without `--headless` it opens a console window, and closing that
+     window stops the backup (owner, 22 Dec 2026).
 
 ## Restoring
 
