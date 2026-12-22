@@ -1,11 +1,15 @@
 import "server-only";
 
 import {
+  CURRENT_CONSENT_VERSION,
+  hasAcceptedTerms,
+  readCurrentDecision,
+  type ConsentKind,
+} from "@/lib/auth/consent-decisions";
+import {
   requireAllowedVerifiedUser,
   VerifiedUserAccessError,
 } from "@/lib/auth/verified-user";
-import { COACH_NOTICE_VERSION } from "@/lib/coach-notice";
-import { TERMS_VERSION } from "@/lib/legal";
 import {
   createServerUserClient,
   type ServerUserClient,
@@ -17,7 +21,7 @@ import {
  * and also required (owner, 15 Nov 2026). `coach`: what the coach is sent,
  * agreed or declined on its own.
  */
-export type ConsentKind = "terms" | "health" | "coach";
+export type { ConsentKind };
 export type ConsentDecision = "agreed" | "declined";
 
 /**
@@ -28,12 +32,6 @@ export type ConsentDecision = "agreed" | "declined";
 export type ConsentState =
   | { status: "undecided" }
   | { status: ConsentDecision; decidedAt: string };
-
-const CURRENT_VERSION: Record<ConsentKind, string> = {
-  terms: TERMS_VERSION,
-  health: TERMS_VERSION,
-  coach: COACH_NOTICE_VERSION,
-};
 
 export class ConsentAuthenticationError extends Error {
   constructor(readonly accessError?: VerifiedUserAccessError) {
@@ -62,19 +60,10 @@ export class Consents {
 
   async current(kind: ConsentKind): Promise<ConsentState> {
     const userId = await this.getVerifiedUserId();
-    const { data, error } = await this.client
-      .from("consent_decisions")
-      .select("decision, version, decided_at")
-      .eq("user_id", userId)
-      .eq("kind", kind)
-      .order("decided_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw new ConsentPersistenceError();
-    if (data === null || data.version !== CURRENT_VERSION[kind]) {
-      return { status: "undecided" };
-    }
+    const data = await this.read(() =>
+      readCurrentDecision(this.client, userId, kind),
+    );
+    if (data === null) return { status: "undecided" };
     if (data.decision !== "agreed" && data.decision !== "declined") {
       throw new ConsentPersistenceError();
     }
@@ -86,11 +75,16 @@ export class Consents {
    * text as it reads today: the Terms and the health consent.
    */
   async termsAccepted(): Promise<boolean> {
-    const [terms, health] = await Promise.all([
-      this.current("terms"),
-      this.current("health"),
-    ]);
-    return terms.status === "agreed" && health.status === "agreed";
+    const userId = await this.getVerifiedUserId();
+    return await this.read(() => hasAcceptedTerms(this.client, userId));
+  }
+
+  private async read<T>(query: () => Promise<T>): Promise<T> {
+    try {
+      return await query();
+    } catch {
+      throw new ConsentPersistenceError();
+    }
   }
 
   /**
@@ -104,7 +98,7 @@ export class Consents {
         user_id: userId,
         kind,
         decision: "agreed" as const,
-        version: CURRENT_VERSION[kind],
+        version: CURRENT_CONSENT_VERSION[kind],
       })),
     );
     if (error) throw new ConsentPersistenceError();
@@ -124,7 +118,7 @@ export class Consents {
       user_id: userId,
       kind,
       decision,
-      version: CURRENT_VERSION[kind],
+      version: CURRENT_CONSENT_VERSION[kind],
     });
     if (error) throw new ConsentPersistenceError();
   }

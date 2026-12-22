@@ -9,7 +9,11 @@ ever sits in `%LOCALAPPDATA%\FitTip\backup-tmp`, and is deleted whatever happens
 | ---------------------------------------------- | -------------------------------------------------------------- |
 | `npm.cmd run backup`                           | A weekly copy (needs Docker running)                           |
 | `npm.cmd run backup -- --reason pre-migration` | The copy the founder apply takes before `db push`              |
+| `npm.cmd run backup:check`                     | Says so when the newest copy is over 8 days old                |
 | `npm.cmd run backup:restore -- <file.sql.gpg>` | Restore into the **local** stack only; asks for the passphrase |
+
+`npm.cmd run dev` runs the check first, because a run that fails or is killed tells nobody. It
+only warns, and says nothing on a machine without the backup configuration.
 
 Each run appends one line to `%LOCALAPPDATA%\FitTip\backup.log`. The scheduled task also
 writes its console output to `%LOCALAPPDATA%\FitTip\task-output.txt`.
@@ -18,7 +22,9 @@ writes its console output to `%LOCALAPPDATA%\FitTip\task-output.txt`.
 
 1. **The key.** The owner's "FitTip backups" key lives in Git's keyring, `C:\Users\<user>\.gnupg`.
    Its private half is in the owner's password manager. On a new machine, run this in Git Bash:
-   `gpg --import <that key>`. Never put the private key in OneDrive.
+   `gpg --import <that key>`. Never put the private key in OneDrive. Then write its public half,
+   which is all a backup reads:
+   `gpg --armor --export <fingerprint> > ~/.fittip-backup-key.asc`.
 2. **The configuration**, `%USERPROFILE%\.fittip-backup.json`. Nothing in it is secret:
 
    ```json
@@ -33,8 +39,10 @@ writes its console output to `%LOCALAPPDATA%\FitTip\task-output.txt`.
    - **When:** weekly, Monday 09:00, and as soon as possible after a missed start.
    - **Who:** runs as the owner, only while logged on, with least privilege, and only with a
      network connection.
-   - **What:** `cmd.exe /c npm.cmd run backup > "%LOCALAPPDATA%\FitTip\task-output.txt" 2>&1`,
-     in the repository folder.
+   - **What:** `C:\Windows\System32\conhost.exe`, with the arguments
+     `--headless C:\Windows\System32\cmd.exe /c npm.cmd run backup > "%LOCALAPPDATA%\FitTip\task-output.txt" 2>&1`,
+     in the repository folder. Without `--headless` it opens a console window, and closing that
+     window stops the backup (owner, 22 Dec 2026).
 
 ## Restoring
 

@@ -17,6 +17,28 @@ describe("readServerSupabaseEnvironment", () => {
   });
 
   it.each([
+    "https://abcdefghijklmnopqrst.supabase.co",
+    "http://ABCDEFGHIJKLMNOPQRST.supabase.co",
+    "https://abcdefghijklmnopqrst.supabase.co.",
+  ])("refuses local mode against the hosted project %s", (url) => {
+    expect(() =>
+      readServerSupabaseEnvironment({
+        NEXT_PUBLIC_SUPABASE_URL: url,
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      }),
+    ).toThrow(new SupabaseEnvironmentError("NEXT_PUBLIC_SUPABASE_URL"));
+  });
+
+  it("still takes this machine's address on the home network", () => {
+    expect(
+      readServerSupabaseEnvironment({
+        NEXT_PUBLIC_SUPABASE_URL: "http://192.168.1.20:54321",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      }),
+    ).toMatchObject({ url: "http://192.168.1.20:54321" });
+  });
+
+  it.each([
     "http://abcdefghijklmnopqrst.supabase.co",
     "https://localhost",
     "https://localhost.",

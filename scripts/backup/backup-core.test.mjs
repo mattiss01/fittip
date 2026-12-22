@@ -7,7 +7,10 @@ import {
   expiredBackups,
   fitToLocalSchema,
   isInside,
+  isBackupKey,
   isLeftoverDump,
+  isPartialBackup,
+  overdueMessage,
   msysPath,
   readBackupConfig,
   readReason,
@@ -76,6 +79,54 @@ describe("deleting old backups", () => {
         now,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("noticing a missed backup", () => {
+  const now = new Date("2026-12-22T09:00:00Z");
+  const taken = (stamp) => `fittip-${stamp}-weekly-9e5776b.sql.gpg`;
+
+  it("says nothing while the newest copy is a week old", () => {
+    expect(
+      overdueMessage(
+        [taken("20261201T080000Z"), taken("20261214T080000Z")],
+        new Date("2026-12-21T09:00:00Z"),
+      ),
+    ).toBeNull();
+  });
+
+  it("says how old the newest copy is once a week was missed", () => {
+    expect(overdueMessage(["notes.txt", taken("20261207T080000Z")], now)).toBe(
+      "The newest FitTip backup is 15 days old.",
+    );
+  });
+
+  it("does not count a copy whose run was cut off", () => {
+    const partial = `${taken("20261221T080000Z")}.partial`;
+    expect(isPartialBackup(partial)).toBe(true);
+    expect(isPartialBackup("thesis.docx.partial")).toBe(false);
+    expect(overdueMessage([partial], now)).toBe("There is no FitTip backup.");
+  });
+
+  it("says when there is none at all", () => {
+    expect(overdueMessage(["notes.txt"], now)).toBe(
+      "There is no FitTip backup.",
+    );
+  });
+});
+
+describe("the public key file", () => {
+  const key = (fingerprint) =>
+    `pub:-:255:22:X:1:::-:::scESC::\nfpr:::::::::${fingerprint}:\nsub:-:::\nfpr:::::::::${"B".repeat(40)}:\n`;
+
+  it("must hold the configured key and no other", () => {
+    expect(isBackupKey(key("A".repeat(40)), "A".repeat(40))).toBe(true);
+    expect(isBackupKey(key("C".repeat(40)), "A".repeat(40))).toBe(false);
+    expect(isBackupKey(key("C".repeat(40)), "B".repeat(40))).toBe(false);
+    expect(
+      isBackupKey(key("A".repeat(40)) + key("C".repeat(40)), "A".repeat(40)),
+    ).toBe(false);
+    expect(isBackupKey("", "A".repeat(40))).toBe(false);
   });
 });
 

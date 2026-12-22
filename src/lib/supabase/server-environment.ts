@@ -20,7 +20,18 @@ export function readServerSupabaseEnvironment(
     throw new SupabaseEnvironmentError("NEXT_PUBLIC_SUPABASE_URL");
   }
 
+  // Local mode admits every verified user, so it never runs against a hosted
+  // project. `readRuntimePolicy` refuses it on Vercel; this holds if Vercel's
+  // own variables were ever missing too.
+  if (policy.mode === "local" && isHostedSupabase(publicEnvironment.url)) {
+    throw new SupabaseEnvironmentError("NEXT_PUBLIC_SUPABASE_URL");
+  }
+
   return publicEnvironment;
+}
+
+function isHostedSupabase(value: string): boolean {
+  return /(^|\.)supabase\.co\.?$/.test(new URL(value).hostname);
 }
 
 const FOUNDER_STAGING_SUPABASE_ORIGIN =

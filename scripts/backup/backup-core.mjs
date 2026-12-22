@@ -55,6 +55,38 @@ export function expiredBackups(names, now, days = RETENTION_DAYS) {
   });
 }
 
+/** A weekly copy, and a day for a laptop that was off on Monday. */
+export const OVERDUE_DAYS = 8;
+
+/**
+ * What to say when the newest backup is too old, or null when it is not. It
+ * judges the copies themselves, so it also catches a run that was killed
+ * before it could log anything.
+ */
+export function overdueMessage(names, now, days = OVERDUE_DAYS) {
+  const newest = Math.max(
+    ...names.map((name) => backupTakenAt(name)?.getTime() ?? -Infinity),
+  );
+  if (newest === -Infinity) return "There is no FitTip backup.";
+  const age = (now.getTime() - newest) / (24 * 60 * 60 * 1000);
+  return age > days
+    ? `The newest FitTip backup is ${Math.floor(age)} days old.`
+    : null;
+}
+
+/**
+ * Whether gpg's `--show-keys --with-colons` listing is exactly one key with
+ * this fingerprint: the first `fpr` line is the key's own, later ones are its
+ * subkeys'.
+ */
+export function isBackupKey(listing, fingerprint) {
+  const lines = listing.split(/\r?\n/);
+  return (
+    lines.filter((line) => line.startsWith("pub:")).length === 1 &&
+    lines.find((line) => line.startsWith("fpr:"))?.split(":")[9] === fingerprint
+  );
+}
+
 /** Whether `child` is `parent` or inside it, as Windows compares paths. */
 export function isInside(child, parent) {
   const relative = path.win32.relative(
@@ -199,6 +231,17 @@ export function fitToLocalSchema(sql, columns) {
  */
 export function isLeftoverDump(name) {
   return /^fittip-[0-9A-Za-z-]+\.sql$/.test(name) || name === "restore.sql";
+}
+
+/**
+ * An encrypted copy still being written when its run was killed. It has a
+ * name of its own until it is whole, so it never counts as a backup.
+ */
+export function isPartialBackup(name) {
+  return (
+    name.endsWith(".partial") &&
+    backupTakenAt(name.slice(0, -".partial".length)) !== null
+  );
 }
 
 /** Reads `--reason <weekly|pre-migration>`; weekly when absent. */

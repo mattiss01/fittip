@@ -4,17 +4,42 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { hasAcceptedTerms } from "@/lib/auth/consent-decisions";
+import { requireAllowedVerifiedUser } from "@/lib/auth/verified-user";
 import type { Database } from "@/lib/supabase/database.types";
 import { readServerSupabaseEnvironment } from "@/lib/supabase/server-environment";
+import { termsWriteGate } from "@/lib/supabase/terms-write-gate";
 
+/**
+ * The signed-in person's client. Its writes are refused until the Terms and
+ * the health consent stand (`terms-write-gate.ts`).
+ *
+ * The auth routes pass their pending `response`, and their client is not
+ * checked: signing in makes the profile and begins guided setup before there
+ * is anywhere to accept anything, and an account can be deleted without
+ * accepting. `src/architecture/server-boundary.test.ts` keeps that to them.
+ */
 export async function createServerUserClient(response?: NextResponse) {
   const cookieStore = await cookies();
   const environment = readServerSupabaseEnvironment();
 
-  return createServerClient<Database>(
+  const client = createServerClient<Database>(
     environment.url,
     environment.publishableKey,
     {
+      ...(response === undefined
+        ? {
+            global: {
+              fetch: termsWriteGate(
+                async (): Promise<boolean> =>
+                  hasAcceptedTerms(
+                    client,
+                    await requireAllowedVerifiedUser(client),
+                  ),
+              ),
+            },
+          }
+        : {}),
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -38,6 +63,7 @@ export async function createServerUserClient(response?: NextResponse) {
       },
     },
   );
+  return client;
 }
 
 export function privateRedirect(url: URL): NextResponse {
