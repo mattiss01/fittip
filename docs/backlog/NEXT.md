@@ -140,23 +140,9 @@ Ordered by dependency. A lane is named where it is not the build lane.
 
 Not worth their own slot; do them when work lands nearby.
 
-- **Local mode on Vercel rests on Vercel's own variables.** `readRuntimePolicy` treats a
-  runtime with no `FITTIP_RUNTIME_MODE` as local, which admits every verified user, unless
-  `VERCEL` or `VERCEL_ENV` is set. Two misconfigurations at once would open the hosted
-  app; refusing local mode against a hosted `*.supabase.co` URL in
-  `readServerSupabaseEnvironment` would close it (B1's review, 12 Nov 2026).
 - **Two ADRs name the retired `FITTIP_OWNER_USER_ID`.** ADR-007's runtime table and
   ADR-039 decision 5 (deleting the admitted account no longer locks everyone out, only
   that person). A dated note on each, in a commit of its own.
-- **The Terms step holds only where a page renders.** The `/home` layout sends anyone
-  without the Terms and health consent to `/welcome`, but a server action posted directly
-  is not checked, so a log with pain notes could be saved without a recorded health
-  consent by someone bypassing the app. A shared server-side check before every write would
-  close it (B2's review, 16 Nov 2026).
-- **A failed weekly backup is silent.** The scheduled task logs to
-  `%LOCALAPPDATA%\FitTip\backup.log` and exits non-zero when Docker is off, and nothing
-  retries until the next Monday. A check of the newest copy's age (at sign-in, or in the
-  founder apply) would surface weeks without one (B3's review, 16 Nov 2026).
 
 - **For the owner to look at.** The date fields' width fix (13 Oct 2026) has not been seen
   on a phone or in a desktop browser's calendar mark. And with this week at the week

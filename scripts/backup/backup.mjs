@@ -9,8 +9,10 @@
  *
  * The readable dump exists only in a working folder outside OneDrive. It is
  * deleted on every way out, and one left by an interrupted run (sleep,
- * shutdown) is deleted when the next run starts. Encrypting needs only the
- * public key; restoring (`restore.mjs`) needs the private key and its
+ * shutdown) is deleted when the next run starts. Encrypting reads the public
+ * key from a file, `%USERPROFILE%\.fittip-backup-key.asc`, and not from the
+ * keyring: Git's gpg reads that through a helper process that did not always
+ * answer in the scheduled task (22 Dec 2026); restoring (`restore.mjs`) needs the private key and its
  * passphrase, which the owner keeps. Only data is dumped: the schema is the
  * migrations applied to the hosted project then. The commit in the name is
  * the checkout's, for orientation; a restore fits the data to the local
@@ -35,6 +37,7 @@ import {
   BackupError,
   backupFileName,
   expiredBackups,
+  isBackupKey,
   isLeftoverDump,
   msysPath,
   readBackupConfig,
@@ -54,6 +57,9 @@ export function loadConfig() {
   });
 }
 
+const KEY_FILE = path.join(os.homedir(), ".fittip-backup-key.asc");
+
+/** For restoring only, which needs the private key from the keyring. */
 export function gpgEnv(config) {
   return { ...process.env, GNUPGHOME: msysPath(config.gnupgHome) };
 }
@@ -80,11 +86,22 @@ function backup(config, reason) {
       "Docker is not running. Start Docker Desktop; the Supabase CLI dumps through it.",
     );
   }
-  const key = run(config.gpg, ["--list-keys", config.fingerprint], {
-    env: gpgEnv(config),
-  });
-  if (key.status !== 0) {
-    throw new BackupError("The backup key is not in the keyring.");
+  if (!existsSync(KEY_FILE)) {
+    throw new BackupError(`The backup's public key is not at ${KEY_FILE}.`);
+  }
+  // A home of its own, holding no key, so nothing depends on the keyring.
+  const gnupgHome = path.win32.join(path.dirname(config.workDir), "gnupg");
+  mkdirSync(gnupgHome, { recursive: true });
+  const env = { ...process.env, GNUPGHOME: msysPath(gnupgHome) };
+  const key = run(
+    config.gpg,
+    ["--batch", "--with-colons", "--show-keys", KEY_FILE],
+    { env },
+  );
+  if (key.status !== 0 || !isBackupKey(key.stdout, config.fingerprint)) {
+    throw new BackupError(
+      "The public key file is not the configured backup key.",
+    );
   }
   const commit = run("git", ["rev-parse", "--short", "HEAD"]).stdout?.trim();
   const name = backupFileName(new Date(), reason, commit ?? "");
@@ -114,14 +131,14 @@ function backup(config, reason) {
         "--yes",
         "--trust-model",
         "always",
-        "--recipient",
-        config.fingerprint,
+        "--recipient-file",
+        KEY_FILE,
         "--output",
         target,
         "--encrypt",
         plain,
       ],
-      { env: gpgEnv(config) },
+      { env },
     );
     if (encrypted.status !== 0 || !existsSync(target)) {
       rmSync(target, { force: true });
