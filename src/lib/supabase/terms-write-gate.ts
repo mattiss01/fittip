@@ -60,7 +60,8 @@ function isGatedWrite(
 function refusal(): Response {
   return Response.json(
     {
-      code: "PT403",
+      // Not PT403, which `reserve_ai_spend` uses for the coach decision.
+      code: "PT428",
       message: "The Terms and the health consent come first.",
       details: null,
       hint: null,

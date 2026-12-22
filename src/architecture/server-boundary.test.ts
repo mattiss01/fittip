@@ -140,17 +140,23 @@ describe("consent before every write", () => {
     }
   });
 
-  it("builds server clients only in the factory and the proxy", () => {
+  // `change-password.ts` checks the current password on a client of its own
+  // and writes nothing to the database with it.
+  it("builds clients only where they are known to be safe", () => {
     expect(
       sources
         .filter((path) =>
-          /createServerClient[<(]/.test(readFileSync(path, "utf8")),
+          /\bcreate(Server|Browser)?Client[<(]/.test(
+            readFileSync(path, "utf8"),
+          ),
         )
         .sort(),
     ).toEqual(
       [
         join(src, "lib", "supabase", "server-user-client.ts"),
+        join(src, "lib", "supabase", "browser-client.ts"),
         join(src, "proxy.ts"),
+        join(src, "server", "account", "change-password.ts"),
       ].sort(),
     );
   });

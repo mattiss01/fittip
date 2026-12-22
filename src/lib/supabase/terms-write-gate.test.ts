@@ -21,7 +21,7 @@ describe("termsWriteGate", () => {
     const { send, gated } = gate(async () => false);
     const response = await gated(REST + path, { method });
     expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toMatchObject({ code: "PT403" });
+    await expect(response.json()).resolves.toMatchObject({ code: "PT428" });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -74,9 +74,9 @@ describe("termsWriteGate", () => {
       global: { fetch: gated },
     });
     const written = await client.from("goals").insert({ title: "Row" });
-    expect(written.error).toMatchObject({ code: "PT403" });
+    expect(written.error).toMatchObject({ code: "PT428" });
     const called = await client.rpc("apply_completion_change", {});
-    expect(called.error).toMatchObject({ code: "PT403" });
+    expect(called.error).toMatchObject({ code: "PT428" });
     expect(send).not.toHaveBeenCalled();
   });
 });

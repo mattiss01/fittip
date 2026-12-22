@@ -25,7 +25,7 @@ describe("createServerUserClient before the consents", () => {
   it("refuses a write from someone whose consents do not stand", async () => {
     const client = await createServerUserClient();
     const { error } = await client.rpc("set_sports", { p_names: [] });
-    expect(error).toMatchObject({ code: "PT403" });
+    expect(error).toMatchObject({ code: "PT428" });
     expect(send).not.toHaveBeenCalled();
   });
 

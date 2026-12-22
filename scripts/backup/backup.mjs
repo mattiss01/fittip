@@ -26,6 +26,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -39,6 +40,7 @@ import {
   expiredBackups,
   isBackupKey,
   isLeftoverDump,
+  isPartialBackup,
   msysPath,
   readBackupConfig,
   readReason,
@@ -108,8 +110,12 @@ function backup(config, reason) {
 
   prepareWorkDir(config);
   mkdirSync(config.folder, { recursive: true });
+  for (const old of readdirSync(config.folder).filter(isPartialBackup)) {
+    rmSync(path.win32.join(config.folder, old), { force: true });
+  }
   const plain = path.win32.join(config.workDir, name.replace(/\.gpg$/, ""));
   const target = path.win32.join(config.folder, name);
+  const partial = `${target}.partial`;
   try {
     const dumped = run(
       `node_modules\\.bin\\supabase.cmd db dump --linked --data-only --use-copy --file ${plain}`,
@@ -134,16 +140,17 @@ function backup(config, reason) {
         "--recipient-file",
         KEY_FILE,
         "--output",
-        target,
+        partial,
         "--encrypt",
         plain,
       ],
       { env },
     );
-    if (encrypted.status !== 0 || !existsSync(target)) {
-      rmSync(target, { force: true });
+    if (encrypted.status !== 0 || !existsSync(partial)) {
+      rmSync(partial, { force: true });
       throw new BackupError(`Encrypting failed: ${redact(encrypted.stderr)}`);
     }
+    renameSync(partial, target);
   } finally {
     rmSync(plain, { force: true });
   }

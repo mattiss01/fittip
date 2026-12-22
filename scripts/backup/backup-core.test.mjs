@@ -9,6 +9,7 @@ import {
   isInside,
   isBackupKey,
   isLeftoverDump,
+  isPartialBackup,
   overdueMessage,
   msysPath,
   readBackupConfig,
@@ -98,6 +99,13 @@ describe("noticing a missed backup", () => {
     expect(overdueMessage(["notes.txt", taken("20261207T080000Z")], now)).toBe(
       "The newest FitTip backup is 15 days old.",
     );
+  });
+
+  it("does not count a copy whose run was cut off", () => {
+    const partial = `${taken("20261221T080000Z")}.partial`;
+    expect(isPartialBackup(partial)).toBe(true);
+    expect(isPartialBackup("thesis.docx.partial")).toBe(false);
+    expect(overdueMessage([partial], now)).toBe("There is no FitTip backup.");
   });
 
   it("says when there is none at all", () => {

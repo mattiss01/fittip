@@ -233,6 +233,17 @@ export function isLeftoverDump(name) {
   return /^fittip-[0-9A-Za-z-]+\.sql$/.test(name) || name === "restore.sql";
 }
 
+/**
+ * An encrypted copy still being written when its run was killed. It has a
+ * name of its own until it is whole, so it never counts as a backup.
+ */
+export function isPartialBackup(name) {
+  return (
+    name.endsWith(".partial") &&
+    backupTakenAt(name.slice(0, -".partial".length)) !== null
+  );
+}
+
 /** Reads `--reason <weekly|pre-migration>`; weekly when absent. */
 export function readReason(argv) {
   const index = argv.indexOf("--reason");

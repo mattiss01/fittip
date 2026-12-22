@@ -144,6 +144,10 @@ Not worth their own slot; do them when work lands nearby.
   ADR-039 decision 5 (deleting the admitted account no longer locks everyone out, only
   that person). A dated note on each, in a commit of its own.
 
+- **A new Terms version strands an open page.** Once `TERMS_VERSION` changes, a save from a
+  page opened before it is refused with "could not be saved" until a reload leads to
+  `/welcome`; nothing says so (review, 22 Dec 2026). Fix it with the next Terms change.
+
 - **For the owner to look at.** The date fields' width fix (13 Oct 2026) has not been seen
   on a phone or in a desktop browser's calendar mark. And with this week at the week
   strip's left edge, a sliver of last week's tile shows in the page inset: a hint that the
