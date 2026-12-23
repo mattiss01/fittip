@@ -1,5 +1,10 @@
 import { forAppUser, readBody, refuse } from "../respond";
-import { FORM_ACTIONS, VALUE_ACTIONS, type Fields } from "./actions";
+import {
+  COACH_ACTIONS,
+  FORM_ACTIONS,
+  VALUE_ACTIONS,
+  type Fields,
+} from "./actions";
 
 /** Forty activities with their sets fit well within it. */
 const MAX_LENGTH = 400_000;
@@ -15,9 +20,15 @@ export async function POST(request: Request) {
   if (body === null || typeof body.action !== "string") {
     return refuse("invalid");
   }
-  const run = readAction(body.action, body);
+  const { action } = body;
+  const run = readAction(action, body);
   if (run === null) return refuse("invalid");
-  return await forAppUser(request, async () => {
+  return await forAppUser(request, async ({ accessToken }) => {
+    // Refused before anything is asked or spent; the app renews and sends it
+    // again.
+    if (COACH_ACTIONS.has(action) && !lastsForTheCoach(accessToken)) {
+      return refuse("session");
+    }
     try {
       const answer = await run();
       if (isObject(answer) && answer.status === "session") {
@@ -33,6 +44,27 @@ export async function POST(request: Request) {
         : Response.json({ status: "done" });
     }
   });
+}
+
+/** The coach has three minutes; its answer is stored with the same token. */
+const COACH_TOKEN_SECONDS = 240;
+
+/**
+ * Whether the token, already verified, outlives an answer of the coach. The
+ * app's client cannot renew one, so an answer that is paid for could
+ * otherwise not be stored.
+ */
+function lastsForTheCoach(accessToken: string): boolean {
+  try {
+    const { exp } = JSON.parse(
+      Buffer.from(accessToken.split(".")[1], "base64url").toString("utf8"),
+    ) as { exp?: unknown };
+    return (
+      typeof exp === "number" && exp - Date.now() / 1000 > COACH_TOKEN_SECONDS
+    );
+  } catch {
+    return false;
+  }
 }
 
 function readAction(

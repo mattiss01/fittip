@@ -15,8 +15,10 @@ export async function POST(request: Request) {
   return await forAppUser(
     request,
     async ({ accessToken }) => {
+      const client = await signedInAuthClient(accessToken);
+      if (client === null) return refuse("session");
       const status = await changeOwnPassword(
-        await signedInAuthClient(accessToken),
+        client,
         createPasswordCheckClient,
         {
           current: body.current,

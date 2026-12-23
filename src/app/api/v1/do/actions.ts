@@ -89,12 +89,22 @@ import {
   saveProfileSportsAction,
   saveTrainingSetupAction,
 } from "@/app/home/you/profile-actions";
+import { COACH_NOTICE_VERSION } from "@/lib/coach-notice";
 import {
   addSportAction,
   deleteSportAction,
   renameSportAction,
   setSportColourAction,
 } from "@/app/home/you/sport-actions";
+
+/** Those that ask the coach, which spends and may take minutes. */
+export const COACH_ACTIONS: ReadonlySet<string> = new Set([
+  "generatePlan",
+  "regeneratePlan",
+  "generateRoadmap",
+  "askAgainRoadmap",
+  "fillSession",
+]);
 
 /** What the app sends in place of a form: a repeated field is a list. */
 export type Fields = Record<string, string | string[]>;
@@ -113,6 +123,23 @@ const form =
     }
     return action(initial, formData);
   };
+
+/**
+ * The app carries the coach notice itself, so an older one may show a text
+ * that has changed since. Agreeing counts only for the version it showed;
+ * declining always counts.
+ */
+const decideCoachConsent: FormRun = async (fields) =>
+  fields.decision === "agreed" && fields.version !== COACH_NOTICE_VERSION
+    ? ({
+        status: "error",
+        message:
+          "The text about your coach and your data has changed. Update FitTip to read it, then decide.",
+      } satisfies CoachConsentActionState)
+    : form<CoachConsentActionState>(
+        decideCoachConsentAction,
+        INITIAL_COACH_CONSENT_STATE,
+      )(fields);
 
 /**
  * The website's writes, as the app may ask for them: each is the action the
@@ -163,14 +190,10 @@ export const FORM_ACTIONS = {
   ),
   addWeight: form(addWeightEntryAction, INITIAL_PROFILE_ACTION_STATE),
   deleteWeight: form(deleteWeightEntryAction, INITIAL_PROFILE_ACTION_STATE),
-  decideCoachConsent: form<CoachConsentActionState>(
-    decideCoachConsentAction,
-    INITIAL_COACH_CONSENT_STATE,
-  ),
+  decideCoachConsent,
   saveSetupGoals: form(saveSetupGoalsAction, INITIAL_SETUP_ACTION_STATE),
   finishSetup: form(finishSetupAction, INITIAL_SETUP_ACTION_STATE),
-  // The coach. `generatePlan`, `regeneratePlan`, `generateRoadmap` and
-  // `askAgainRoadmap` spend, within the limits the website's own do.
+  // The coach. Those in `COACH_ACTIONS` spend, within the website's limits.
   generatePlan: form(
     generatePlanProposalAction,
     INITIAL_PLAN_PROPOSAL_ACTION_STATE,

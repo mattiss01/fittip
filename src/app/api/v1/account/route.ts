@@ -55,10 +55,9 @@ export async function DELETE(request: Request) {
   return await forAppUser(
     request,
     async ({ accessToken }) => {
-      const status = await deleteOwnAccount(
-        await signedInAuthClient(accessToken),
-        body?.confirmation,
-      );
+      const client = await signedInAuthClient(accessToken);
+      if (client === null) return refuse("session");
+      const status = await deleteOwnAccount(client, body?.confirmation);
       return status === "session"
         ? refuse("session")
         : Response.json({ status });

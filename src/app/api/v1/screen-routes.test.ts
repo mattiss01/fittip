@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   authClient: { signUp: vi.fn(), setSession: vi.fn(), reset: vi.fn() },
   changeGoal: vi.fn(),
   fill: vi.fn(),
+  decideCoach: vi.fn(),
   readGoals: vi.fn(),
   readProposal: vi.fn(),
   readRoadmap: vi.fn(),
@@ -40,6 +41,9 @@ vi.mock("@/lib/auth/consent-decisions", async (original) => ({
   ...(await original<typeof import("@/lib/auth/consent-decisions")>()),
   hasAcceptedTerms: mocks.accepted,
 }));
+vi.mock("@/app/home/coach-consent-actions", () => ({
+  decideCoachConsentAction: mocks.decideCoach,
+}));
 vi.mock("@/app/home/you/goals/actions", () => ({
   changeGoalAction: mocks.changeGoal,
 }));
@@ -61,6 +65,7 @@ vi.mock("@/server/account/delete-account", async (original) => ({
   deleteOwnAccount: mocks.deleteAccount,
 }));
 
+import { COACH_NOTICE_VERSION } from "@/lib/coach-notice";
 import { createServerUserClient } from "@/lib/supabase/server-user-client";
 import * as account from "./account/route";
 import * as forgot from "./account/forgot/route";
@@ -91,6 +96,12 @@ function request(
     headers: token === null ? {} : { authorization: `Bearer ${token}` },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+}
+
+/** A token as Auth signs one, with this long left. */
+function tokenFor(seconds: number) {
+  const claims = { sub: USER, exp: Math.floor(Date.now() / 1000) + seconds };
+  return `a.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.c`;
 }
 
 async function expectRefusal(
@@ -196,10 +207,13 @@ describe("the website's actions, asked for by the app", () => {
   it("hands values on as the types the action takes", async () => {
     mocks.fill.mockResolvedValue({ status: "proposal" });
     await act.POST(
-      request({
-        action: "fillSession",
-        args: { sessionId: ID, note: 3, idempotencyKey: "k", activities: [] },
-      }),
+      request(
+        {
+          action: "fillSession",
+          args: { sessionId: ID, note: 3, idempotencyKey: "k", activities: [] },
+        },
+        { token: tokenFor(3600) },
+      ),
     );
     expect(mocks.fill).toHaveBeenCalledWith({
       sessionId: ID,
@@ -245,6 +259,39 @@ describe("the website's actions, asked for by the app", () => {
     mocks.changeGoal.mockImplementationOnce(async () => redirect("/home/plan"));
     expect(await (await act.POST(request(body))).json()).toEqual({
       status: "done",
+    });
+  });
+
+  it("asks no coach with a token that may end before the answer", async () => {
+    const body = { action: "fillSession", args: { sessionId: ID } };
+    for (const token of [tokenFor(200), "a.b.c"]) {
+      await expectRefusal(
+        await act.POST(request(body, { token })),
+        401,
+        "session",
+      );
+    }
+    expect(mocks.fill).not.toHaveBeenCalled();
+  });
+
+  it("takes agreement to the coach only for the text as it reads now", async () => {
+    mocks.decideCoach.mockResolvedValue({ status: "saved", message: null });
+    const decide = async (fields: Record<string, string>) =>
+      (
+        await act.POST(request({ action: "decideCoachConsent", fields }))
+      ).json();
+    for (const version of ["", "2026-01-01"]) {
+      expect(await decide({ decision: "agreed", version })).toMatchObject({
+        status: "error",
+      });
+    }
+    expect(mocks.decideCoach).not.toHaveBeenCalled();
+    const version = COACH_NOTICE_VERSION;
+    expect(await decide({ decision: "agreed", version })).toMatchObject({
+      status: "saved",
+    });
+    expect(await decide({ decision: "declined" })).toMatchObject({
+      status: "saved",
     });
   });
 
@@ -417,6 +464,22 @@ describe("an account, from the app", () => {
     expect(mocks.authClient.setSession.mock.calls[0]![0].access_token).toBe(
       "a.b.c",
     );
+  });
+
+  it("says that a session is over, and not that FitTip is down", async () => {
+    const body = { confirmation: "DELETE" };
+    mocks.authClient.setSession.mockResolvedValue({
+      error: { status: 403, code: "user_not_found" },
+    });
+    await expectRefusal(await account.DELETE(request(body)), 401, "session");
+    await expectRefusal(await password.POST(request(body)), 401, "session");
+    mocks.authClient.setSession.mockResolvedValue({ error: { status: 503 } });
+    await expectRefusal(
+      await account.DELETE(request(body)),
+      503,
+      "unavailable",
+    );
+    expect(mocks.deleteAccount).not.toHaveBeenCalled();
   });
 
   it("changes no password without a session", async () => {
