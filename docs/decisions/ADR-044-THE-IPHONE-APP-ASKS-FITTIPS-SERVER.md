@@ -35,6 +35,15 @@ server; asking Supabase would mean writing them a second time in the app.
    same log again under the same id, and `apply_completion_change_once` answers with the log
    the first try wrote; `completion_saves` remembers which save wrote which log, and holds no
    training. So a log is written once, also when two tries run at the same time.
+7. **Every other screen asks the website's own code too.** `POST /api/v1/do` runs the server
+   action the website's form calls, and only those named in `src/app/api/v1/do/actions.ts`.
+   Each screen has one address to read from, sharing its read with the website's page. While
+   such a request is answered, `createServerUserClient` gives the client made from the app's
+   checked token instead of reading a cookie; only `forAppUser` can start that. So the coach's
+   consent, spending limits and proposal rules hold for the app as they do for the website.
+8. **Accounts work in the app too:** sign-up where the website allows it, asking for a reset
+   mail, a new password while signed in, and deleting the account. The links in the mails open
+   the website.
 
 ## Consequences
 
@@ -44,4 +53,7 @@ server; asking Supabase would mean writing them a second time in the app.
   an hour at most, after its session has ended.
 - Supabase limits sign-in attempts by the address they come from, which for the app is
   FitTip's server, as it already is for the website.
-- The app has no sign-up, password reset or guided setup yet; it points to the website.
+- What a server action answers is now also what the app reads. Renaming a status or a form
+  field breaks an app that is already installed.
+- A reset link opens the website, where the new password is chosen; the app only asks for the
+  mail.
