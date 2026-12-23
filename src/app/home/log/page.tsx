@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LogForm, type LogFromWorkout } from "./log-form";
 import {
-  LogForm,
-  type LogExistingView,
-  type LogFromWorkout,
-  type LogPlannedView,
-  type LogUnplannedOption,
-} from "./log-form";
+  toExistingView,
+  toPlannedView,
+  toSnapshotView,
+  unplannedOptions,
+} from "./log-views";
 import styles from "./log.module.css";
 
 import homeStyles from "../home.module.css";
@@ -28,8 +28,6 @@ import {
   activeMilliseconds,
   toLoggedActivities,
 } from "@/lib/training/live-workout";
-import type { LogPlannedActivityView } from "./actual-activities";
-import { type Completion } from "@/server/completions/completion-log";
 import {
   CompletionAuthenticationError,
   createCompletionLog,
@@ -65,13 +63,6 @@ type Props = {
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  timeZone: "UTC",
-});
 
 const LONG_DAY = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
@@ -166,22 +157,7 @@ async function renderForm(
             ]}
           />
           <LogForm
-            planned={
-              snapshot === null || completion.planSessionId === null
-                ? null
-                : {
-                    id: completion.planSessionId,
-                    localDate: snapshot.localDate,
-                    dayLabel: shortDay(snapshot.localDate),
-                    title: snapshot.title,
-                    sport: snapshot.sport,
-                    expectedDurationMinutes:
-                      snapshot.expectedDurationMinutes ?? null,
-                    // What the log was measured against, so each recorded
-                    // actual is shown beside its target again.
-                    activities: snapshot.activities.map(toPlannedActivityView),
-                  }
-            }
+            planned={toSnapshotView(completion)}
             existing={existing}
             library={await readLibraryOptions()}
             modes={await readMeasurementHistory()}
@@ -191,6 +167,7 @@ async function renderForm(
               snapshot === null
                 ? []
                 : await unplannedOptions(
+                    await createCompletionLog(),
                     snapshot.localDate,
                     today,
                     completion.replacedBy,
@@ -255,17 +232,7 @@ async function renderForm(
       const logged = await (
         await createCompletionLog()
       ).findByPlanSession(session.id);
-      const planned: LogPlannedView = {
-        id: session.id,
-        localDate: session.localDate,
-        dayLabel: shortDay(session.localDate),
-        title: session.title,
-        sport: session.sport,
-        expectedDurationMinutes: session.expectedDurationMinutes ?? null,
-        activities: session.activities
-          .toSorted((left, right) => left.position - right.position)
-          .map(toPlannedActivityView),
-      };
+      const planned = toPlannedView(session);
       return (
         <>
           <SourceCard
@@ -290,7 +257,11 @@ async function renderForm(
             modes={await readMeasurementHistory()}
             saveActivityToLibrary={saveActivityToLibraryAction}
             updateActivityInLibrary={updateActivityInLibraryAction}
-            unplannedOptions={await unplannedOptions(planned.localDate, today)}
+            unplannedOptions={await unplannedOptions(
+              await createCompletionLog(),
+              planned.localDate,
+              today,
+            )}
             alreadyLogged={
               logged === null
                 ? null
@@ -428,17 +399,7 @@ async function renderFromWorkout(
   const logged = await (
     await createCompletionLog()
   ).findByPlanSession(session.id);
-  const planned: LogPlannedView = {
-    id: session.id,
-    localDate: session.localDate,
-    dayLabel: shortDay(session.localDate),
-    title: session.title,
-    sport: session.sport,
-    expectedDurationMinutes: session.expectedDurationMinutes ?? null,
-    activities: session.activities
-      .toSorted((left, right) => left.position - right.position)
-      .map(toPlannedActivityView),
-  };
+  const planned = toPlannedView(session);
   return (
     <>
       <SourceCard
@@ -458,7 +419,11 @@ async function renderFromWorkout(
         modes={modes}
         saveActivityToLibrary={saveActivityToLibraryAction}
         updateActivityInLibrary={updateActivityInLibraryAction}
-        unplannedOptions={await unplannedOptions(planned.localDate, today)}
+        unplannedOptions={await unplannedOptions(
+          await createCompletionLog(),
+          planned.localDate,
+          today,
+        )}
         alreadyLogged={
           logged === null
             ? null
@@ -526,117 +491,6 @@ function Unavailable({
       </div>
     </section>
   );
-}
-
-function toExistingView(completion: Completion): LogExistingView {
-  return {
-    id: completion.id,
-    revision: completion.revision,
-    outcome: completion.status,
-    actualLocalDate: completion.actualLocalDate,
-    // Read in the zone the log was written in, as its date is.
-    startTime:
-      completion.actualStartedAt === undefined
-        ? null
-        : localTimeInTimezone(
-            new Date(completion.actualStartedAt),
-            completion.timezoneName,
-          ),
-    durationMinutes: completion.durationMinutes ?? null,
-    perceivedEffort: completion.perceivedEffort ?? null,
-    note: completion.note ?? null,
-    replacementDescription: completion.replacementDescription ?? null,
-    replacedById: completion.replacedBy?.completionId ?? null,
-    title: completion.title ?? completion.plannedSnapshot?.title ?? null,
-    sport: completion.sport ?? completion.plannedSnapshot?.sport ?? null,
-    activities: completion.activities.map((activity) => ({
-      plannedPosition: activity.plannedPosition ?? null,
-      personalActivityId: activity.personalActivityId ?? null,
-      name: activity.name,
-      sport: activity.sport,
-      measurementMode: activity.measurementMode,
-      actual: activity.actualMeasurement ?? null,
-    })),
-  };
-}
-
-/**
- * A planned activity as the form offers it to be answered: one of the live
- * plan's on a create, one of the snapshot's on an edit. The two carry the
- * same fields, and `position` is the one an actual's `plannedPosition` names.
- */
-function toPlannedActivityView(activity: {
-  position: number;
-  personalActivityId?: string;
-  name: string;
-  sport: string;
-  measurementMode: LogPlannedActivityView["measurementMode"];
-  target?: LogPlannedActivityView["target"] | null;
-}): LogPlannedActivityView {
-  return {
-    position: activity.position,
-    personalActivityId: activity.personalActivityId ?? null,
-    name: activity.name,
-    sport: activity.sport,
-    measurementMode: activity.measurementMode,
-    target: activity.target ?? null,
-  };
-}
-
-/**
- * The unplanned training a replaced log may point at: from a week before the
- * planned day to today, most recent first. A default, not a rule - the write
- * function accepts any unplanned log of this owner's - chosen because what
- * replaces a session is almost always logged within days of it.
- */
-async function unplannedOptions(
-  plannedDate: string,
-  today: string,
-  current: Completion["replacedBy"] = null,
-): Promise<LogUnplannedOption[]> {
-  const from = shiftIsoDate(plannedDate > today ? today : plannedDate, -7);
-  const logs = await (await createCompletionLog()).list(from, today);
-  const options = logs
-    .filter((log) => log.planSessionId === null)
-    .map((log) =>
-      option(log.id, log.actualLocalDate, log.title, log.sport ?? null),
-    );
-  // What a log already points at is always offered, wherever it falls: left
-  // out, the form would default to logging a new one and quietly write a
-  // second record of the same training.
-  if (current !== null && !options.some((o) => o.id === current.completionId)) {
-    options.unshift(
-      option(
-        current.completionId,
-        current.localDate,
-        current.title,
-        current.sport,
-      ),
-    );
-  }
-  return options;
-}
-
-function option(
-  id: string,
-  localDate: string,
-  title: string | null,
-  sport: string | null,
-): LogUnplannedOption {
-  return {
-    id,
-    label: [
-      SHORT_DAY.format(new Date(`${localDate}T00:00:00.000Z`)),
-      title ?? "Unplanned training",
-      sport,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  };
-}
-
-function shortDay(date: string) {
-  return SHORT_DAY.format(new Date(`${date}T00:00:00.000Z`));
 }
 
 function longDay(date: string) {

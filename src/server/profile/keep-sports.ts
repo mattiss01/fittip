@@ -1,7 +1,10 @@
 import "server-only";
 
 import { keepsAsSport } from "@/lib/sports/sport-presets";
-import { createProfileRepository } from "@/server/repositories/profile-repository";
+import {
+  createProfileRepository,
+  type ProfileRepository,
+} from "@/server/repositories/profile-repository";
 
 /**
  * A sport the owner typed that is not among their sports joins them (owner,
@@ -16,14 +19,19 @@ import { createProfileRepository } from "@/server/repositories/profile-repositor
  * A name `keepsAsSport` refuses is left where it was typed; the field says
  * so as it is typed (`sport-input.tsx`).
  */
-export async function keepSports(names: readonly unknown[]): Promise<void> {
+export async function keepSports(
+  names: readonly unknown[],
+  profile: () => Promise<
+    Pick<ProfileRepository, "keepSports">
+  > = createProfileRepository,
+): Promise<void> {
   const typed = names
     .filter((name): name is string => typeof name === "string")
     .map((name) => name.trim())
     .filter(keepsAsSport);
   if (typed.length === 0) return;
   try {
-    await (await createProfileRepository()).keepSports(typed);
+    await (await profile()).keepSports(typed);
   } catch {
     // See above: the save this came with has gone through.
   }

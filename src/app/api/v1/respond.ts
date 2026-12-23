@@ -85,13 +85,14 @@ export async function forAppUser(
 
 const BODY_MAX_LENGTH = 10_000;
 
-/** A small JSON object, or null for anything else. */
+/** A JSON object within the limit, or null for anything else. */
 export async function readBody(
   request: Request,
+  maxLength = BODY_MAX_LENGTH,
 ): Promise<Record<string, unknown> | null> {
   try {
     const text = await request.text();
-    if (text.length > BODY_MAX_LENGTH) return null;
+    if (text.length > maxLength) return null;
     const body: unknown = JSON.parse(text);
     return typeof body === "object" && body !== null && !Array.isArray(body)
       ? (body as Record<string, unknown>)

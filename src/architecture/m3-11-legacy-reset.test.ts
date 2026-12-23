@@ -165,6 +165,8 @@ const rollingPlanSurface = [
   "src/app/home/today/page.tsx",
   "src/app/home/log/page.tsx",
   "src/app/home/log/actions.ts",
+  // The save the website and the iPhone app share (ADR-044).
+  "src/app/home/log/save-log.ts",
   "src/app/home/progress/page.tsx",
   "src/app/home/progress/[id]/page.tsx",
 ] as const;

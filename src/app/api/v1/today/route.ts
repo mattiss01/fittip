@@ -108,6 +108,9 @@ function toSession(session: RollingPlanSession, completion: Completion | null) {
     activities: session.activities
       .toSorted((left, right) => left.position - right.position)
       .map((activity) => ({
+        /** What a tracked activity's log names as the one it answers. */
+        position: activity.position,
+        personalActivityId: activity.personalActivityId ?? null,
         name: activity.name,
         sport: activity.sport,
         measurementMode: activity.measurementMode,
