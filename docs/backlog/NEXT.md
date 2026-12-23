@@ -13,16 +13,14 @@ before any code is written.
 
 ## Now
 
-- [~] **The iPhone app's sign-in, Today and logging.** Owner, 23 Dec 2026: the App Store is the goal,
-      built in its own repository (`fittip-app`, on the laptop only so far), asking FitTip's
-      server ([ADR-044](../decisions/ADR-044-THE-IPHONE-APP-ASKS-FITTIPS-SERVER.md)). Built
-      on `ticket/app-sign-in`: `/api/v1` for the session, the consents, one day of Today,
-      and writing, correcting and skipping a log. It changes no plan. Merging puts the
-      addresses on Vercel; the owner tried sign-in on 23 Dec 2026 and wants logging built
-      and tried first, so it waits for their word. The merge needs a founder apply:
-      `completion_saves`, additive. Careful lane. Next in the app: a
-      session's own page, the Plan, Progress, and You with the coach. Its log form still
-      lacks the activity library, saved sessions, reordering and deleting a log.
+- [~] **The iPhone app.** Owner, 23 Dec 2026: the App Store is the goal, built in its own
+      repository (`fittip-app`, on the laptop only so far), asking FitTip's server
+      ([ADR-044](../decisions/ADR-044-THE-IPHONE-APP-ASKS-FITTIPS-SERVER.md)). All of the
+      website's screens are built there; the server's side is on `ticket/app-sign-in`. The
+      owner tests it when everything stands, so the merge waits for their word. It needs a
+      founder apply: `completion_saves`, additive. Careful lane. Then, each with the owner:
+      opening sign-up on the hosted app, what the coach may cost with strangers in it, legal
+      texts for a public app, the icon, the Apple developer account and TestFlight.
 
 **Friends beta.** Owner, 12 Nov 2026: three to five friends, decided in
 [ADR-043](../decisions/ADR-043-A-FRIENDS-BETA.md). Planned only; the owner says when to build.
