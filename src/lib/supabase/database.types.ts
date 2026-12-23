@@ -150,6 +150,41 @@ export type Database = {
           },
         ];
       };
+      completion_saves: {
+        Row: {
+          completion_id: string;
+          created_at: string;
+          result: string;
+          revision: number;
+          save_id: string;
+          user_id: string;
+        };
+        Insert: {
+          completion_id: string;
+          created_at?: string;
+          result: string;
+          revision: number;
+          save_id: string;
+          user_id: string;
+        };
+        Update: {
+          completion_id?: string;
+          created_at?: string;
+          result?: string;
+          revision?: number;
+          save_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "completion_saves_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["user_id"];
+          },
+        ];
+      };
       completions: {
         Row: {
           actual_local_date: string;
@@ -2600,6 +2635,22 @@ export type Database = {
           p_completion_id?: string;
           p_expected_revision?: number;
           p_operation: string;
+        };
+        Returns: Database["public"]["CompositeTypes"]["completion_receipt"];
+        SetofOptions: {
+          from: "*";
+          to: "completion_receipt";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      apply_completion_change_once: {
+        Args: {
+          p_completion?: Json;
+          p_completion_id?: string;
+          p_expected_revision?: number;
+          p_operation: string;
+          p_save_id: string;
         };
         Returns: Database["public"]["CompositeTypes"]["completion_receipt"];
         SetofOptions: {

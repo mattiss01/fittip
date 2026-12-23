@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const USER = "00000000-0000-4000-8000-000000000001";
 const SESSION = "7e15b000-0000-4000-8000-000000000001";
 const LOG = "7e15b000-0000-4000-8000-000000000002";
+const SAVE = "7e15b000-0000-4000-8000-000000000003";
 const DAY = "2026-08-30";
 
 const mocks = vi.hoisted(() => ({
   accepted: vi.fn(),
   getClaims: vi.fn(),
   storesOf: vi.fn(),
+  findSave: vi.fn(),
   log: {
     applyChange: vi.fn(),
     get: vi.fn(),
@@ -26,7 +28,10 @@ vi.mock("@/lib/auth/consent-decisions", async (original) => ({
   ...(await original<typeof import("@/lib/auth/consent-decisions")>()),
   hasAcceptedTerms: mocks.accepted,
 }));
-vi.mock("./stores", () => ({ storesOf: mocks.storesOf }));
+vi.mock("./stores", () => ({
+  storesOf: mocks.storesOf,
+  findSave: mocks.findSave,
+}));
 
 import {
   CompletionDuplicateError,
@@ -85,6 +90,7 @@ beforeEach(() => {
     error: null,
   });
   mocks.accepted.mockResolvedValue(true);
+  mocks.findSave.mockResolvedValue(null);
   mocks.storesOf.mockReturnValue({
     completions: async () => mocks.log,
     plan: async () => mocks.plan,
@@ -107,13 +113,14 @@ beforeEach(() => {
 
 describe("saving a log from the app", () => {
   it("writes what the website's form writes", async () => {
-    const response = await POST(ask({ fields }));
+    const response = await POST(ask({ fields, saveId: SAVE }));
     expect(await response.json()).toMatchObject({
       status: "saved",
       message: "Log saved",
       completionId: LOG,
       returnDate: DAY,
     });
+    expect(mocks.storesOf).toHaveBeenCalledWith(expect.anything(), SAVE);
     expect(mocks.log.applyChange).toHaveBeenCalledWith({
       operation: "create",
       completion: {
@@ -130,7 +137,7 @@ describe("saving a log from the app", () => {
 
   it("answers a refused log with the words to show", async () => {
     mocks.log.applyChange.mockRejectedValue(new CompletionDuplicateError());
-    const response = await POST(ask({ fields }));
+    const response = await POST(ask({ fields, saveId: SAVE }));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       status: "conflict",
@@ -142,19 +149,19 @@ describe("saving a log from the app", () => {
     mocks.log.applyChange.mockRejectedValue(
       new CompletionAuthenticationError(),
     );
-    const response = await POST(ask({ fields }));
+    const response = await POST(ask({ fields, saveId: SAVE }));
     expect(response.status).toBe(401);
   });
 
   it("writes nothing before the Terms, nor from a body it cannot read", async () => {
     mocks.accepted.mockResolvedValueOnce(false);
-    expect((await POST(ask({ fields }))).status).toBe(403);
+    expect((await POST(ask({ fields, saveId: SAVE }))).status).toBe(403);
     for (const body of [
       {},
-      { fields: { status: 1 } },
-      { fields, triedSeconds: -1 },
-      { fields, triedSeconds: "5" },
-      { fields: { note: "x".repeat(200_000) } },
+      { fields },
+      { fields, saveId: "1" },
+      { fields: { status: 1 }, saveId: SAVE },
+      { fields: { note: "x".repeat(200_000) }, saveId: SAVE },
     ]) {
       expect((await POST(ask(body))).status).toBe(400);
     }
@@ -163,54 +170,32 @@ describe("saving a log from the app", () => {
 });
 
 describe("trying again after no answer", () => {
-  const unplanned = {
-    ...fields,
-    status: "unplanned",
-    plannedSessionId: "",
-    plannedDate: "",
-  };
-  const again = async (sent: Record<string, string>, triedSeconds = 30) =>
-    await (await POST(ask({ fields: sent, triedSeconds }))).json();
-
-  it("finds the log the first try wrote and writes no second one", async () => {
-    mocks.log.findByPlanSession.mockResolvedValue(written());
-    expect(await again(fields)).toMatchObject({ status: "saved" });
-
-    mocks.log.list.mockResolvedValue([
-      written({ status: "unplanned", planSessionId: null }),
-    ]);
-    expect(await again(unplanned)).toMatchObject({
+  it("answers with the log the first try wrote and writes no second", async () => {
+    mocks.findSave.mockResolvedValue({
+      completionId: LOG,
+      revision: 0,
+      result: "created",
+    });
+    // The session has moved since, which would refuse a new log.
+    mocks.plan.getPlanSlice.mockResolvedValue({ sessions: [] });
+    expect(await (await POST(ask({ fields, saveId: SAVE }))).json()).toEqual({
       status: "saved",
+      message: "Log saved",
+      result: "created",
+      returnDate: DAY,
       completionId: LOG,
     });
-
-    mocks.log.get.mockResolvedValue(written({ revision: 4 }));
-    expect(
-      await again({
-        ...fields,
-        operation: "edit",
-        completionId: LOG,
-        expectedRevision: "3",
-      }),
-    ).toMatchObject({ status: "saved", result: "updated" });
+    expect(mocks.findSave).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER }),
+      SAVE,
+    );
     expect(mocks.log.applyChange).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["older than the first try", { updatedAt: "2026-08-30T08:00:00.000Z" }],
-    ["about something else", { title: "Evening run" }],
-    ["of another length", { durationMinutes: 50 }],
-  ])("still saves when the only log is %s", async (_, change) => {
-    mocks.log.list.mockResolvedValue([
-      written({ status: "unplanned", planSessionId: null, ...change }),
-    ]);
-    await again(unplanned);
-    expect(mocks.log.applyChange).toHaveBeenCalledTimes(1);
-  });
-
   it("does not write when it cannot look", async () => {
-    mocks.log.list.mockRejectedValue(new Error("down"));
-    expect(await again(unplanned)).toEqual({ error: "unavailable" });
+    mocks.findSave.mockRejectedValue(new Error("down"));
+    const response = await POST(ask({ fields, saveId: SAVE }));
+    expect(response.status).toBe(503);
     expect(mocks.log.applyChange).not.toHaveBeenCalled();
   });
 });

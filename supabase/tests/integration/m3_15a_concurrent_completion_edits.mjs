@@ -103,6 +103,42 @@ try {
     "the surviving state holds exactly one completion for that session",
   );
 
+  // The iPhone app sending one save twice at once (ADR-044): a first try still
+  // running when the person taps again. Both are answered with one log.
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const before = (await get(owner.token, "/rest/v1/completions?select=id"))
+      .length;
+    const saveId = crypto.randomUUID();
+    const tries = await Promise.all(
+      [1, 2, 3].map(() =>
+        rpc(owner.token, "apply_completion_change_once", {
+          p_save_id: saveId,
+          p_operation: "create",
+          p_completion: {
+            status: "unplanned",
+            actualLocalDate: today,
+            activities: [],
+          },
+        }),
+      ),
+    );
+    assert.deepEqual(
+      tries.map(({ status }) => status),
+      [200, 200, 200],
+      JSON.stringify(tries),
+    );
+    assert.equal(
+      new Set(tries.map(({ body }) => body.completion_id)).size,
+      1,
+      `round ${round}: every try names the same log`,
+    );
+    assert.equal(
+      (await get(owner.token, "/rest/v1/completions?select=id")).length,
+      before + 1,
+      `round ${round}: one save sent three times at once writes one log`,
+    );
+  }
+
   // The planned session cannot then be removed out from under the record.
   const forcedDelete = await fetch(
     `${url}/rest/v1/rolling_plan_sessions?id=eq.${planSessionId}`,
@@ -256,8 +292,12 @@ async function deleteOwner(userId) {
   }
 }
 
-async function rawChange(token, body) {
-  const response = await fetch(`${url}/rest/v1/rpc/apply_completion_change`, {
+function rawChange(token, body) {
+  return rpc(token, "apply_completion_change", body);
+}
+
+async function rpc(token, name, body) {
+  const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: {
       ...authorization(publishableKey),

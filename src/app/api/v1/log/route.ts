@@ -1,7 +1,3 @@
-import {
-  recordsTraining,
-  type CompletionOutcome,
-} from "@/app/home/log/log-action-state";
 import { dayLabel } from "@/app/home/log/day-label";
 import {
   toExistingView,
@@ -16,8 +12,7 @@ import {
   shiftIsoDate,
 } from "@/lib/date/local-date";
 import { forAppUser, readBody, refuse } from "../respond";
-import { alreadyWritten } from "./already-written";
-import { storesOf } from "./stores";
+import { findSave, storesOf } from "./stores";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -110,26 +105,24 @@ export async function GET(request: Request) {
 
 /** Fifty activities with their sets, and a long note. */
 const LOG_MAX_LENGTH = 200_000;
-/** A workout left unsaved for this long is still looked for. */
-const TRIED_MAX_SECONDS = 30 * 86_400;
 
 /**
  * Saves one log: `fields` is what the website's form sends, and the answer
  * what its form is told, so one save serves both. The log's own refusals are
  * answers, with the words to show; only a request that could not be judged is
- * an error. `triedSeconds` is there when an earlier try went unanswered.
+ * an error. `saveId` is the app's own for this save: sent again after no
+ * answer, it gets the first one's answer and writes nothing.
  */
 export async function POST(request: Request) {
   const body = await readBody(request, LOG_MAX_LENGTH);
   const fields = body?.fields;
-  const tried = body?.triedSeconds ?? null;
+  const saveId = body?.saveId;
   if (
+    typeof saveId !== "string" ||
+    !UUID.test(saveId) ||
     typeof fields !== "object" ||
     fields === null ||
-    Object.values(fields).some((value) => typeof value !== "string") ||
-    (tried !== null &&
-      (typeof tried !== "number" ||
-        !(tried >= 0 && tried <= TRIED_MAX_SECONDS)))
+    Object.values(fields).some((value) => typeof value !== "string")
   ) {
     return refuse("invalid");
   }
@@ -137,26 +130,19 @@ export async function POST(request: Request) {
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
 
   return await forAppUser(request, async (user) => {
-    const stores = storesOf(user);
-    if (tried !== null) {
-      const written = await alreadyWritten(
-        form,
-        tried,
-        await stores.completions(),
-      );
-      if (written !== null) {
-        const editing = form.get("operation") === "edit";
-        return Response.json({
-          status: "saved",
-          message: editing ? "Log updated" : "Log saved",
-          result: editing ? "updated" : "created",
-          returnDate: written.actualLocalDate,
-          completionId: written.id,
-          reusable: recordsTraining(written.status as CompletionOutcome),
-        } satisfies SavedLog);
-      }
+    // Before the save's own checks: since the first try the session may have
+    // moved, which would refuse a log that is there.
+    const written = await findSave(user, saveId);
+    if (written !== null) {
+      return Response.json({
+        status: "saved",
+        message: written.result === "updated" ? "Log updated" : "Log saved",
+        result: written.result,
+        returnDate: String(form.get("actualLocalDate")),
+        completionId: written.completionId,
+      } satisfies SavedLog);
     }
-    const saved = await saveLog(form, stores);
+    const saved = await saveLog(form, storesOf(user, saveId));
     return saved.status === "session"
       ? refuse("session")
       : Response.json(saved);

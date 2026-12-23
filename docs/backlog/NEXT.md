@@ -19,7 +19,8 @@ before any code is written.
       on `ticket/app-sign-in`: `/api/v1` for the session, the consents, one day of Today,
       and writing, correcting and skipping a log. It changes no plan. Merging puts the
       addresses on Vercel; the owner tried sign-in on 23 Dec 2026 and wants logging built
-      and tried first, so it waits for their word. Careful lane. Next in the app: a
+      and tried first, so it waits for their word. The merge needs a founder apply:
+      `completion_saves`, additive. Careful lane. Next in the app: a
       session's own page, the Plan, Progress, and You with the coach. Its log form still
       lacks the activity library, saved sessions, reordering and deleting a log.
 

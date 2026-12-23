@@ -1727,6 +1727,51 @@ $$;
 ALTER FUNCTION "public"."apply_completion_change"("p_operation" "text", "p_completion_id" "uuid", "p_expected_revision" bigint, "p_completion" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."apply_completion_change_once"("p_save_id" "uuid", "p_operation" "text", "p_completion_id" "uuid" DEFAULT NULL::"uuid", "p_expected_revision" bigint DEFAULT NULL::bigint, "p_completion" "jsonb" DEFAULT NULL::"jsonb") RETURNS "public"."completion_receipt"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_user_id uuid := auth.uid();
+  v_receipt public.completion_receipt;
+begin
+  if v_user_id is null then
+    raise exception using errcode = '42501',
+      message = 'An authenticated FitTip user is required.';
+  end if;
+  if p_save_id is null or p_operation is null
+    or p_operation not in ('create', 'edit')
+  then
+    raise exception using errcode = '22023', message = 'Invalid completion change.';
+  end if;
+
+  -- A second try waits here until the first has finished either way.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_user_id::text || p_save_id::text, 0));
+
+  select save.completion_id, save.revision, save.result into v_receipt
+  from public.completion_saves save
+  where save.user_id = v_user_id and save.save_id = p_save_id;
+  if found then
+    return v_receipt;
+  end if;
+
+  v_receipt := public.apply_completion_change(
+    p_operation, p_completion_id, p_expected_revision, p_completion);
+  insert into public.completion_saves (
+    user_id, save_id, completion_id, revision, result
+  ) values (
+    v_user_id, p_save_id, v_receipt.completion_id, v_receipt.revision,
+    v_receipt.result
+  );
+  return v_receipt;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."apply_completion_change_once"("p_save_id" "uuid", "p_operation" "text", "p_completion_id" "uuid", "p_expected_revision" bigint, "p_completion" "jsonb") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."apply_goal_change"("p_expected_collection_revision" bigint, "p_operation" "text", "p_goal_id" "uuid" DEFAULT NULL::"uuid", "p_title" "text" DEFAULT NULL::"text", "p_desired_outcome" "text" DEFAULT NULL::"text", "p_sports" "text"[] DEFAULT NULL::"text"[], "p_target_date" "date" DEFAULT NULL::"date", "p_priority_tier" "text" DEFAULT NULL::"text", "p_target_rank" smallint DEFAULT NULL::smallint, "p_ordered_goal_ids" "uuid"[] DEFAULT NULL::"uuid"[]) RETURNS "public"."goal_change_receipt"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -9713,6 +9758,24 @@ CREATE TABLE IF NOT EXISTS "public"."completion_activities" (
 ALTER TABLE "public"."completion_activities" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."completion_saves" (
+    "user_id" "uuid" NOT NULL,
+    "save_id" "uuid" NOT NULL,
+    "completion_id" "uuid" NOT NULL,
+    "revision" bigint NOT NULL,
+    "result" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "completion_saves_result_check" CHECK (("result" = ANY (ARRAY['created'::"text", 'updated'::"text"])))
+);
+
+
+ALTER TABLE "public"."completion_saves" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."completion_saves" IS 'ADR-044: the saves the iPhone app has made, so one sent twice writes one log.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."completions" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "user_id" "uuid" NOT NULL,
@@ -10676,6 +10739,11 @@ ALTER TABLE ONLY "public"."completion_activities"
 
 
 
+ALTER TABLE ONLY "public"."completion_saves"
+    ADD CONSTRAINT "completion_saves_pkey" PRIMARY KEY ("user_id", "save_id");
+
+
+
 ALTER TABLE ONLY "public"."completions"
     ADD CONSTRAINT "completions_owner_key" UNIQUE ("id", "user_id");
 
@@ -11567,6 +11635,11 @@ ALTER TABLE ONLY "public"."completion_activities"
 
 
 
+ALTER TABLE ONLY "public"."completion_saves"
+    ADD CONSTRAINT "completion_saves_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("user_id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."completions"
     ADD CONSTRAINT "completions_owner_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("user_id") ON DELETE CASCADE;
 
@@ -12038,6 +12111,13 @@ ALTER TABLE "public"."completion_activities" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "completion_activities_owner_select" ON "public"."completion_activities" FOR SELECT TO "authenticated" USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
+
+
+
+ALTER TABLE "public"."completion_saves" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "completion_saves_owner_select" ON "public"."completion_saves" FOR SELECT TO "authenticated" USING ((( SELECT "auth"."uid"() AS "uid") = "user_id"));
 
 
 
@@ -12537,6 +12617,11 @@ GRANT ALL ON FUNCTION "public"."apply_completion_change"("p_operation" "text", "
 
 
 
+REVOKE ALL ON FUNCTION "public"."apply_completion_change_once"("p_save_id" "uuid", "p_operation" "text", "p_completion_id" "uuid", "p_expected_revision" bigint, "p_completion" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."apply_completion_change_once"("p_save_id" "uuid", "p_operation" "text", "p_completion_id" "uuid", "p_expected_revision" bigint, "p_completion" "jsonb") TO "authenticated";
+
+
+
 REVOKE ALL ON FUNCTION "public"."apply_goal_change"("p_expected_collection_revision" bigint, "p_operation" "text", "p_goal_id" "uuid", "p_title" "text", "p_desired_outcome" "text", "p_sports" "text"[], "p_target_date" "date", "p_priority_tier" "text", "p_target_rank" smallint, "p_ordered_goal_ids" "uuid"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."apply_goal_change"("p_expected_collection_revision" bigint, "p_operation" "text", "p_goal_id" "uuid", "p_title" "text", "p_desired_outcome" "text", "p_sports" "text"[], "p_target_date" "date", "p_priority_tier" "text", "p_target_rank" smallint, "p_ordered_goal_ids" "uuid"[]) TO "authenticated";
 
@@ -12888,6 +12973,10 @@ GRANT SELECT("created_at") ON TABLE "public"."ai_spend_reservations" TO "authent
 
 
 GRANT SELECT ON TABLE "public"."completion_activities" TO "authenticated";
+
+
+
+GRANT SELECT ON TABLE "public"."completion_saves" TO "authenticated";
 
 
 

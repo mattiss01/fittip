@@ -62,7 +62,14 @@ export class CompletionAuthenticationError extends Error {
 
 /** Postgres adapter at the completion seam. It never accepts an owner id. */
 export class PostgresCompletionLogAdapter implements CompletionLogAdapter {
-  constructor(private readonly client: CompletionClient) {}
+  /**
+   * With a `saveId`, which the iPhone app gives each log it sends, that save
+   * is written once however often it is sent (ADR-044).
+   */
+  constructor(
+    private readonly client: CompletionClient,
+    private readonly saveId?: string,
+  ) {}
 
   async list({
     startDate,
@@ -251,9 +258,15 @@ export class PostgresCompletionLogAdapter implements CompletionLogAdapter {
    */
   async applyChange(change: CompletionChange): Promise<CompletionReceipt> {
     await this.getVerifiedUserId();
-    const { data, error } = await this.client
-      .rpc("apply_completion_change", toArguments(change))
-      .retry(false);
+    const { data, error } =
+      this.saveId === undefined || change.operation === "delete"
+        ? await this.client
+            .rpc("apply_completion_change", toArguments(change))
+            .retry(false)
+        : await this.client.rpc("apply_completion_change_once", {
+            p_save_id: this.saveId,
+            ...toArguments(change),
+          });
     if (error) {
       if (error.code === "PT409") throw new CompletionConflictError();
       if (error.code === "PT428") throw new CompletionTimezoneRequiredError();
@@ -276,6 +289,26 @@ export class PostgresCompletionLogAdapter implements CompletionLogAdapter {
       revision: data.revision,
       result,
     };
+  }
+
+  /** What this save already wrote, or null when it has not been written. */
+  async findSave(): Promise<CompletionReceipt | null> {
+    if (this.saveId === undefined) return null;
+    const userId = await this.getVerifiedUserId();
+    const { data, error } = await this.client
+      .from("completion_saves")
+      .select("completion_id, revision, result")
+      .eq("user_id", userId)
+      .eq("save_id", this.saveId)
+      .maybeSingle();
+    if (error) throw new CompletionPersistenceError();
+    return data === null
+      ? null
+      : {
+          completionId: data.completion_id,
+          revision: data.revision,
+          result: data.result === "updated" ? "updated" : "created",
+        };
   }
 
   private async getVerifiedUserId() {

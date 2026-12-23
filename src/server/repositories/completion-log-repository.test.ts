@@ -116,6 +116,31 @@ describe("PostgresCompletionLogAdapter", () => {
     expect(retry).toHaveBeenCalledWith(false);
   });
 
+  it("names the app's save, so a log sent twice is written once", async () => {
+    const saveId = "77000000-0000-4000-8000-000000000009";
+    const rpc = vi.fn().mockResolvedValue({
+      data: { completion_id: COMPLETION_ID, revision: 0, result: "created" },
+      error: null,
+    });
+    const receipt = await new CompletionLog(
+      new PostgresCompletionLogAdapter(client({ rpc }), saveId),
+    ).applyChange({
+      operation: "create",
+      completion: {
+        status: "unplanned",
+        actualLocalDate: "2026-08-20",
+        title: "Run",
+        sport: "Running",
+        activities: [],
+      },
+    });
+    expect(receipt.completionId).toBe(COMPLETION_ID);
+    expect(rpc).toHaveBeenCalledWith(
+      "apply_completion_change_once",
+      expect.objectContaining({ p_save_id: saveId, p_operation: "create" }),
+    );
+  });
+
   it("sends the revision back on an edit and carries no activity list", async () => {
     const retry = vi.fn().mockResolvedValue({
       data: { completion_id: COMPLETION_ID, revision: 4, result: "updated" },
