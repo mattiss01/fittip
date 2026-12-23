@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { SavedLibrary, type SavedSessionView } from "./saved-library";
+import { SavedLibrary } from "./saved-library";
+import { toSavedSessionView } from "./saved-session-view";
 import { byTitle } from "./session-options";
 
 import { planWindowFor } from "../plan-window";
@@ -16,7 +17,6 @@ import {
   ActivityLibraryProvider,
   type LibraryActivityOption,
 } from "@/components/training/activity-editor";
-import { toActivityValue } from "@/lib/training/activity-value";
 import type { ModeBySport } from "@/lib/training/measurement-default";
 import { PersonalActivityAuthenticationError } from "@/server/repositories/personal-activity-repository";
 import {
@@ -127,20 +127,6 @@ async function ReadyLibrary({
       sessions={sessions.map(toSavedSessionView)}
     />
   );
-}
-
-/** Only what the surface renders crosses to the client. */
-function toSavedSessionView(session: SavedSession): SavedSessionView {
-  return {
-    id: session.id,
-    revision: session.revision,
-    title: session.title,
-    sport: session.sport,
-    intent: session.intent ?? null,
-    expectedDurationMinutes: session.expectedDurationMinutes ?? null,
-    note: session.note ?? null,
-    activities: session.activities.map(toActivityValue),
-  };
 }
 
 function redirectOnAuthError(error: unknown): void {

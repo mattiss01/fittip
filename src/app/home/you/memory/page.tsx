@@ -1,14 +1,12 @@
 import { redirect } from "next/navigation";
 
 import { MemoryManager } from "@/components/memory/memory-manager";
-import {
-  createMemoryRepository,
-  MemoryAuthenticationError,
-} from "@/server/repositories/memory-repository";
+import { MemoryAuthenticationError } from "@/server/repositories/memory-repository";
 import homeStyles from "../../home.module.css";
 import { BackLink } from "../back-link";
 import youStyles from "../you.module.css";
 import styles from "./memory.module.css";
+import { readMemory } from "./read-memory";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +29,7 @@ export default async function MemoryPage({
   const cameFromPlanProposal = (await searchParams).from === "plan-proposal";
   let collection;
   try {
-    collection = await (await createMemoryRepository()).list();
+    collection = await readMemory();
   } catch (error) {
     if (
       error instanceof MemoryAuthenticationError &&
@@ -58,13 +56,7 @@ export default async function MemoryPage({
         <h1>Memory</h1>
       </header>
       <MemoryManager
-        // Only what the card shows crosses to the browser: earlier versions
-        // and the version number stay on the server.
-        items={collection.items.map(({ history, revisionNumber, ...item }) => {
-          void history;
-          void revisionNumber;
-          return item;
-        })}
+        items={collection.items}
         expectedRevision={collection.revision}
         today={collection.today}
       />

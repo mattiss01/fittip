@@ -115,6 +115,8 @@ function toSession(session: RollingPlanSession, completion: Completion | null) {
         sport: activity.sport,
         measurementMode: activity.measurementMode,
         target: activity.target ?? null,
+        /** Shown on its card while it is trained. */
+        instructions: activity.instructions ?? null,
       })),
     log: completion === null ? null : toLog(completion),
   };

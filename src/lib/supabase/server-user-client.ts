@@ -1,6 +1,9 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
@@ -9,6 +12,22 @@ import { requireAllowedVerifiedUser } from "@/lib/auth/verified-user";
 import type { Database } from "@/lib/supabase/database.types";
 import { readServerSupabaseEnvironment } from "@/lib/supabase/server-environment";
 import { termsWriteGate } from "@/lib/supabase/terms-write-gate";
+
+/** The person an app request was checked for, while it is answered. */
+const appClient = new AsyncLocalStorage<SupabaseClient<Database>>();
+
+/**
+ * Answers an app request with the website's own reads and actions (ADR-044):
+ * while `answer` runs, `createServerUserClient` gives the client made from
+ * the app's token, and no cookie is read. Only `forAppUser` calls this, once
+ * the token is checked (`src/architecture/server-boundary.test.ts`).
+ */
+export function withAppClient<T>(
+  client: SupabaseClient<Database>,
+  answer: () => Promise<T>,
+): Promise<T> {
+  return appClient.run(client, answer);
+}
 
 /**
  * The signed-in person's client. Its writes are refused until the Terms and
@@ -19,7 +38,12 @@ import { termsWriteGate } from "@/lib/supabase/terms-write-gate";
  * is anywhere to accept anything, and an account can be deleted without
  * accepting. `src/architecture/server-boundary.test.ts` keeps that to them.
  */
-export async function createServerUserClient(response?: NextResponse) {
+export async function createServerUserClient(
+  response?: NextResponse,
+): Promise<SupabaseClient<Database>> {
+  const fromApp = appClient.getStore();
+  if (fromApp !== undefined) return fromApp;
+
   const cookieStore = await cookies();
   const environment = readServerSupabaseEnvironment();
 

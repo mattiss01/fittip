@@ -11,7 +11,7 @@
  * move it; the owner's zone decides only which month is the current one, and
  * that decision is made by the caller.
  */
-import { shiftIsoDate } from "@/lib/date/local-date";
+import { isoDateInTimezone, shiftIsoDate } from "@/lib/date/local-date";
 
 /** Both ends inclusive, in the form `CompletionLog.list` takes. */
 export type MonthWindow = { startDate: string; endDate: string };
@@ -69,4 +69,26 @@ export function monthWindow(month: string): MonthWindow {
 
 export function formatMonth(month: string): string {
   return MONTH_NAME.format(new Date(`${month}-01T00:00:00.000Z`));
+}
+
+/**
+ * The owner-local month the account was created in, which is the earliest
+ * month in which this owner could have had one. An empty current month that is
+ * also that month is the start of the record rather than a gap in it, and the
+ * empty state says so.
+ *
+ * `null` when there is no usable creation date. The first-run sentence tells
+ * the owner they created their account this month, so falling back to the
+ * current month here would put a claim on the screen that nothing had checked.
+ * The caller uses the ordinary empty-month sentence instead, which is true
+ * whatever the account's age.
+ */
+export function accountMonth(
+  createdAt: string | null,
+  timezoneName: string,
+): string | null {
+  if (createdAt === null) return null;
+  const created = new Date(createdAt);
+  if (!Number.isFinite(created.valueOf())) return null;
+  return monthOf(isoDateInTimezone(created, timezoneName));
 }

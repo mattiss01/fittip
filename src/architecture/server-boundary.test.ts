@@ -142,15 +142,25 @@ describe("consent before every write", () => {
 
   // The iPhone app signs in over its own addresses (ADR-044). Everything else
   // there goes through `forAppUser`, whose client is checked.
-  it("lets only the app's session routes make its unchecked client", () => {
-    const sessionRoutes = join(src, "app", "api", "v1", "session");
+  it("lets only the app's session and account routes make its unchecked client", () => {
+    const routes = join(src, "app", "api", "v1");
+    const allowed = [join(routes, "session"), join(routes, "account")];
     const unchecked = sources.filter((path) =>
       /\bcreateAppAuthClient\(\)(?! \{)/.test(readFileSync(path, "utf8")),
     );
     expect(unchecked.length).toBeGreaterThan(0);
     for (const path of unchecked) {
-      expect(path.startsWith(sessionRoutes)).toBe(true);
+      expect(allowed.some((route) => path.startsWith(route))).toBe(true);
     }
+  });
+
+  // While it runs, every read and action acts as the client it was given.
+  it("answers as an app's person only once the token is checked", () => {
+    expect(
+      sources.filter((path) =>
+        /\bwithAppClient\(/.test(readFileSync(path, "utf8")),
+      ),
+    ).toEqual([join(src, "app", "api", "v1", "respond.ts")]);
   });
 
   it("answers the app only for a person it has checked", () => {
@@ -161,9 +171,11 @@ describe("consent before every write", () => {
     for (const path of routes) {
       const source = readFileSync(path, "utf8");
       expect(source).toMatch(/forAppUser\(|createAppAuthClient\(/);
-      // A cookie must never sign anyone in to these addresses.
-      expect(source).not.toMatch(
-        /createServerUserClient|next\/headers|=\s*await create[A-Z]\w*\(\)/,
+      // A cookie must never sign anyone in to these addresses. A repository
+      // asked for before `forAppUser` runs would read one.
+      expect(source).not.toMatch(/createServerUserClient|next\/headers/);
+      expect(source.split("forAppUser(")[0]).not.toMatch(
+        /await create(?!AppAuthClient)[A-Z]\w*\(/,
       );
     }
   });

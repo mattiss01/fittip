@@ -6,6 +6,7 @@ import {
   VerifiedUserAccessError,
 } from "@/lib/auth/verified-user";
 import { createAppUserClient } from "@/lib/supabase/app-user-client";
+import { withAppClient } from "@/lib/supabase/server-user-client";
 import { isRefusal } from "./session/session-answer";
 
 /**
@@ -77,7 +78,9 @@ export async function forAppUser(
     if (!beforeTerms && !(await hasAcceptedTerms(client, userId))) {
       return refuse("terms");
     }
-    return await answer({ userId, accessToken, client });
+    return await withAppClient(client, () =>
+      answer({ userId, accessToken, client }),
+    );
   } catch {
     return refuse("unavailable");
   }

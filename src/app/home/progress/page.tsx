@@ -2,22 +2,20 @@ import Link from "next/link";
 import { PageTitle } from "@/components/brand/page-title";
 import { redirect } from "next/navigation";
 
-import { monthOf, monthWindow, readRequestedMonth } from "./month";
+import { toCompletionView } from "./completion-view";
+import {
+  accountMonth,
+  monthOf,
+  monthWindow,
+  readRequestedMonth,
+} from "./month";
 import { ProgressMonth } from "./progress-month";
-import type { ProgressCompletionView } from "./progress-record";
 import { readRequestedSports, sportColours } from "./sport-colours";
-import { startTimeOf } from "./start-time-of";
 import styles from "./progress.module.css";
 
 import homeStyles from "../home.module.css";
 import { LogDeletedNote } from "@/components/home/log-deleted-note";
 import { isoDateInTimezone } from "@/lib/date/local-date";
-import { describeMeasurement } from "@/lib/training/describe-measurement";
-import {
-  replacedByLabel,
-  replacesLabels,
-  type Completion,
-} from "@/server/completions/completion-log";
 import {
   CompletionAuthenticationError,
   createCompletionLog,
@@ -168,57 +166,6 @@ async function renderMonth({
       entries={completions.map(toCompletionView)}
     />
   );
-}
-
-/**
- * The owner-local month the account was created in, which is the earliest
- * month in which this owner could have had one. An empty current month that is
- * also that month is the start of the record rather than a gap in it, and the
- * empty state says so.
- *
- * `null` when there is no usable creation date. The first-run sentence tells
- * the owner they created their account this month, so falling back to the
- * current month here would put a claim on the screen that nothing had checked.
- * The caller uses the ordinary empty-month sentence instead, which is true
- * whatever the account's age.
- */
-function accountMonth(
-  createdAt: string | null,
-  timezoneName: string,
-): string | null {
-  if (createdAt === null) return null;
-  const created = new Date(createdAt);
-  if (!Number.isFinite(created.valueOf())) return null;
-  return monthOf(isoDateInTimezone(created, timezoneName));
-}
-
-/** Only what the surface renders crosses out of the server module. */
-function toCompletionView(completion: Completion): ProgressCompletionView {
-  // A log carries its own name. One written before logs did falls back to
-  // the snapshot it was measured against; an unplanned one that never had a
-  // name has neither, and is named "Unplanned training" as it always was.
-  return {
-    id: completion.id,
-    outcome: completion.status,
-    actualLocalDate: completion.actualLocalDate,
-    title: completion.title ?? completion.plannedSnapshot?.title ?? null,
-    sport: completion.sport ?? completion.plannedSnapshot?.sport ?? null,
-    plannedLocalDate: completion.plannedSnapshot?.localDate ?? null,
-    startTime: startTimeOf(completion),
-    durationMinutes: completion.durationMinutes ?? null,
-    perceivedEffort: completion.perceivedEffort ?? null,
-    note: completion.note ?? null,
-    replacementDescription: completion.replacementDescription ?? null,
-    replacedBy: replacedByLabel(completion),
-    replaces: replacesLabels(completion),
-    // What its activities measured, in the words the log form wrote them
-    // with; the card shows the first of them (P1).
-    activities: completion.activities.map((activity) => ({
-      position: activity.position,
-      name: activity.name,
-      detail: describeMeasurement(activity.actualMeasurement ?? null),
-    })),
-  };
 }
 
 function redirectOnAuthError(error: unknown): void {

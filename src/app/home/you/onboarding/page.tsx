@@ -3,17 +3,12 @@ import { redirect } from "next/navigation";
 import { OnboardingManager } from "@/components/onboarding/onboarding-manager";
 import type { ProfileDetailsView } from "@/lib/profile/profile-contract";
 import type { SetupGoalView } from "@/lib/setup/setup-steps";
-import {
-  createGoalRepository,
-  GoalAuthenticationError,
-} from "@/server/repositories/goal-repository";
-import {
-  createProfileRepository,
-  ProfileAuthenticationError,
-} from "@/server/repositories/profile-repository";
+import { GoalAuthenticationError } from "@/server/repositories/goal-repository";
+import { ProfileAuthenticationError } from "@/server/repositories/profile-repository";
 import homeStyles from "../../home.module.css";
 import youStyles from "../you.module.css";
 import styles from "./onboarding.module.css";
+import { readSetup } from "./read-setup";
 
 export const dynamic = "force-dynamic";
 
@@ -28,33 +23,7 @@ export default async function OnboardingPage({
   let profile: ProfileDetailsView | null;
   let goals: SetupGoalView[];
   try {
-    const [goalRepository, profiles] = await Promise.all([
-      createGoalRepository(),
-      createProfileRepository(),
-    ]);
-    const [collection, details] = await Promise.all([
-      goalRepository.list(),
-      profiles.getDetails(),
-    ]);
-    profile = details;
-    // The goals in play, core first and each kind in its own order: the ones
-    // setup's goals screen goes on from. Paused and finished goals are
-    // Goals' to show.
-    goals = collection.goals
-      .filter((goal) => goal.status === "active" && goal.activeRank !== null)
-      .sort(
-        (left, right) =>
-          left.priorityTier.localeCompare(right.priorityTier) ||
-          left.activeRank! - right.activeRank!,
-      )
-      .map((goal) => ({
-        id: goal.id,
-        title: goal.title,
-        desiredOutcome: goal.desiredOutcome,
-        sports: goal.sports,
-        targetDate: goal.targetDate,
-        priorityTier: goal.priorityTier,
-      }));
+    ({ profile, goals } = await readSetup());
   } catch (error) {
     if (
       (error instanceof GoalAuthenticationError ||

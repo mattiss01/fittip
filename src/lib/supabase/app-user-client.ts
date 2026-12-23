@@ -49,7 +49,7 @@ export function createAppUserClient(accessToken: string) {
 }
 
 /**
- * For the app's session routes only: signs in or renews. Unchecked for
+ * For the app's session and account routes only. Unchecked for
  * consent, as the website's auth routes are, since signing in makes the
  * profile before there is anywhere to accept anything
  * (`src/architecture/server-boundary.test.ts` keeps it to them).
@@ -57,6 +57,7 @@ export function createAppUserClient(accessToken: string) {
 export function createAppAuthClient() {
   const environment = readServerSupabaseEnvironment();
   return createClient<Database>(environment.url, environment.publishableKey, {
-    auth: NOTHING_KEPT,
+    // A mail's link then carries a code and never a session.
+    auth: { ...NOTHING_KEPT, flowType: "pkce" },
   });
 }

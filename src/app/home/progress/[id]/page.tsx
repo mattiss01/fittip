@@ -1,19 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import {
-  CompletionRecord,
-  type PlannedSnapshotView,
-} from "../completion-record";
+import { CompletionRecord } from "../completion-record";
+import { toCompletionView, toPlannedView } from "../completion-view";
 import { formatMonth, monthOf } from "../month";
-import { describeTarget } from "../planned-target";
 import {
   originQuery,
   readRecordOrigin,
   type RecordOrigin,
 } from "../record-href";
-import type { ProgressCompletionView } from "../progress-record";
-import { startTimeOf } from "../start-time-of";
 import styles from "../progress.module.css";
 
 import homeStyles from "../../home.module.css";
@@ -22,11 +17,7 @@ import { DeleteLog } from "../../log/delete-log";
 import { deleteLogTarget } from "../../log/delete-log-target";
 import { recordsTraining } from "../../log/log-action-state";
 import { SaveToLibrary } from "../../plan/saved/save-to-library";
-import {
-  replacedByLabel,
-  replacesLabels,
-  type Completion,
-} from "@/server/completions/completion-log";
+import type { Completion } from "@/server/completions/completion-log";
 import {
   CompletionAuthenticationError,
   createCompletionLog,
@@ -122,52 +113,6 @@ export default async function CompletionPage({ params, searchParams }: Props) {
       )}
     </main>
   );
-}
-
-/** Only what the surface renders crosses out of the server module. */
-function toCompletionView(completion: Completion): ProgressCompletionView {
-  return {
-    id: completion.id,
-    outcome: completion.status,
-    actualLocalDate: completion.actualLocalDate,
-    title: completion.title ?? completion.plannedSnapshot?.title ?? null,
-    sport: completion.sport ?? completion.plannedSnapshot?.sport ?? null,
-    plannedLocalDate: completion.plannedSnapshot?.localDate ?? null,
-    startTime: startTimeOf(completion),
-    durationMinutes: completion.durationMinutes ?? null,
-    perceivedEffort: completion.perceivedEffort ?? null,
-    note: completion.note ?? null,
-    replacementDescription: completion.replacementDescription ?? null,
-    replacedBy: replacedByLabel(completion),
-    replaces: replacesLabels(completion),
-    activities: completion.activities.map((activity) => ({
-      position: activity.position,
-      name: activity.name,
-      detail: describeTarget(activity.actualMeasurement ?? null),
-    })),
-  };
-}
-
-function toPlannedView(completion: Completion): PlannedSnapshotView | null {
-  const snapshot = completion.plannedSnapshot;
-  if (snapshot === null) return null;
-  return {
-    localDate: snapshot.localDate,
-    title: snapshot.title,
-    sport: snapshot.sport,
-    intent: snapshot.intent ?? null,
-    expectedDurationMinutes: snapshot.expectedDurationMinutes ?? null,
-    note: snapshot.note ?? null,
-    status: snapshot.status,
-    isRecurring: snapshot.seriesId !== null,
-    activities: snapshot.activities.map((activity) => ({
-      position: activity.position,
-      name: activity.name,
-      sport: activity.sport,
-      instructions: activity.instructions ?? null,
-      target: describeTarget(activity.target ?? null),
-    })),
-  };
 }
 
 /**
