@@ -13,6 +13,14 @@ before any code is written.
 
 ## Now
 
+- [~] **The iPhone app's sign-in and Today.** Owner, 23 Dec 2026: the App Store is the goal,
+      built in its own repository (`fittip-app`, on the laptop only so far), asking FitTip's
+      server ([ADR-044](../decisions/ADR-044-THE-IPHONE-APP-ASKS-FITTIPS-SERVER.md)). Built
+      on `ticket/app-sign-in`: `/api/v1` for the session, the consents and one day of Today;
+      it changes no plan or log. Merging puts the addresses on Vercel, so it waits for the
+      owner to have tried sign-in on the iPhone and to say so. Careful lane. Next in the app:
+      saving a live workout and logging.
+
 **Friends beta.** Owner, 12 Nov 2026: three to five friends, decided in
 [ADR-043](../decisions/ADR-043-A-FRIENDS-BETA.md). Planned only; the owner says when to build.
 B2 and B3 have merged; B4 is the last step. All careful lane.

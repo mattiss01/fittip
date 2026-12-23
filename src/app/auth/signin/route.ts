@@ -5,9 +5,8 @@ import {
   mergeAuthResponseHeaders,
   privateRedirect,
 } from "@/lib/supabase/server-user-client";
-import { readRuntimePolicy } from "@/lib/auth/runtime-policy";
-import { requireAllowedVerifiedUser } from "@/lib/auth/verified-user";
-import { ProfileRepository } from "@/server/repositories/profile-repository";
+import { prepareSignedInAccount } from "@/server/account/prepare-signed-in-account";
+import type { ProfileRepository } from "@/server/repositories/profile-repository";
 import { safeAuthReturn } from "@/lib/auth/safe-return";
 import { COACH_CONSENT_LATER_COOKIE } from "@/lib/coach-consent-cookie";
 
@@ -22,23 +21,9 @@ export async function POST(request: Request) {
   });
 
   if (!error) {
-    const profiles = new ProfileRepository(client);
-    let firstSignIn = false;
+    let profiles: ProfileRepository;
     try {
-      await requireAllowedVerifiedUser(client);
-      // An account that signed up here was sent a confirmation mail, which
-      // Auth records and the account cannot change. On the hosted app every
-      // other account is a friend's, made by hand by the owner (ADR-043
-      // decision 3), and is new to FitTip in the same way (owner, 20 Nov
-      // 2026). Locally, one made another way (a test's, or the local
-      // owner's) goes where signing in always went.
-      firstSignIn =
-        (await profiles.getCurrentProfile()) === null &&
-        (readRuntimePolicy().mode === "founder-staging" ||
-          Boolean(
-            (await client.auth.getUser()).data.user?.confirmation_sent_at,
-          ));
-      await profiles.ensureCurrentProfile();
+      ({ profiles } = await prepareSignedInAccount(client));
     } catch {
       await client.auth.signOut();
       return mergeAuthResponseHeaders(
@@ -55,14 +40,7 @@ export async function POST(request: Request) {
     // whose setup was never begun, go where signing in always went. Both
     // destinations are constants, and failing to read the state never costs
     // the sign-in.
-    //
-    // A confirmation link opened in another browser confirms the account
-    // without reaching our callback, so nothing was begun for it; nor was
-    // anything for a friend's account the owner made by hand. Either has no
-    // profile until this sign-in makes one, and that is how it is told from
-    // an older account that never ran setup: its setup is begun here instead.
     try {
-      if (firstSignIn) await profiles.startSetup();
       const setup = await profiles.getSetupState();
       if (!setup.finished && setup.step !== null) {
         returnTo = setup.skipped

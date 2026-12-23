@@ -41,7 +41,7 @@ import {
 import { CoachCancellationAuthenticationError } from "@/server/repositories/coach-cancellation-repository";
 import { createLiveWorkouts } from "@/server/repositories/live-workout-repository";
 import type { RollingPlanSession } from "@/server/rolling-plan/rolling-plan";
-import { byStartTime } from "@/lib/training/start-time";
+import { joinDay } from "@/server/today/join-day";
 
 export const dynamic = "force-dynamic";
 
@@ -160,28 +160,12 @@ async function renderDay(timezoneName: string, requested: string | null) {
     throw error;
   }
 
-  const byPlanSession = new Map<string, Completion>();
-  for (const completion of [...loggedElsewhere, ...completions]) {
-    if (completion.planSessionId !== null) {
-      byPlanSession.set(completion.planSessionId, completion);
-    }
-  }
-  const sessions = planned
-    // A session the coach's replacement stands in for is not shown beside it
-    // (ADR-033), unless it was trained anyway.
-    .filter(
-      (session) =>
-        !replacedByCoach.has(session.id) || byPlanSession.has(session.id),
-    )
-    .toSorted(byStartTime)
-    .map((session) =>
-      toSessionView(session, byPlanSession.get(session.id) ?? null),
-    );
-  const carried = new Set(
-    sessions
-      .map((session) => session.completion?.id)
-      .filter((id): id is string => id !== undefined),
-  );
+  const day = joinDay({
+    planned,
+    loggedForPlanned: loggedElsewhere,
+    loggedOnDay: completions,
+    replacedByCoach,
+  });
 
   return (
     <>
@@ -197,10 +181,10 @@ async function renderDay(timezoneName: string, requested: string | null) {
             ? null
             : { title: running.title, planSessionId: running.planSessionId }
         }
-        sessions={sessions}
-        unattached={completions
-          .filter((completion) => !carried.has(completion.id))
-          .map(toCompletionView)}
+        sessions={day.sessions.map(({ session, completion }) =>
+          toSessionView(session, completion),
+        )}
+        unattached={day.unattached.map(toCompletionView)}
       />
       {/* Below the day (owner, 5 Nov 2026): the date strip and today's
           sessions stay on top. Rendered on today even when empty: a row just

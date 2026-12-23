@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
         source: "/home/:path*",
         headers: privateSessionHeaders(),
       },
+      // The iPhone app's addresses (ADR-044).
+      {
+        source: "/api/:path*",
+        headers: privateSessionHeaders(),
+      },
       // The step before Home (B2): a signed-in page, so private as well.
       {
         source: "/welcome",

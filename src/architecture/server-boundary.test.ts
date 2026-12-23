@@ -140,6 +140,34 @@ describe("consent before every write", () => {
     }
   });
 
+  // The iPhone app signs in over its own addresses (ADR-044). Everything else
+  // there goes through `forAppUser`, whose client is checked.
+  it("lets only the app's session routes make its unchecked client", () => {
+    const sessionRoutes = join(src, "app", "api", "v1", "session");
+    const unchecked = sources.filter((path) =>
+      /\bcreateAppAuthClient\(\)(?! \{)/.test(readFileSync(path, "utf8")),
+    );
+    expect(unchecked.length).toBeGreaterThan(0);
+    for (const path of unchecked) {
+      expect(path.startsWith(sessionRoutes)).toBe(true);
+    }
+  });
+
+  it("answers the app only for a person it has checked", () => {
+    const routes = sourceFiles(join(src, "app", "api")).filter((path) =>
+      path.endsWith("route.ts"),
+    );
+    expect(routes.length).toBeGreaterThan(0);
+    for (const path of routes) {
+      const source = readFileSync(path, "utf8");
+      expect(source).toMatch(/forAppUser\(|createAppAuthClient\(/);
+      // A cookie must never sign anyone in to these addresses.
+      expect(source).not.toMatch(
+        /createServerUserClient|next\/headers|=\s*await create[A-Z]\w*\(\)/,
+      );
+    }
+  });
+
   // `change-password.ts` checks the current password on a client of its own
   // and writes nothing to the database with it.
   it("builds clients only where they are known to be safe", () => {
@@ -154,6 +182,7 @@ describe("consent before every write", () => {
     ).toEqual(
       [
         join(src, "lib", "supabase", "server-user-client.ts"),
+        join(src, "lib", "supabase", "app-user-client.ts"),
         join(src, "lib", "supabase", "browser-client.ts"),
         join(src, "proxy.ts"),
         join(src, "server", "account", "change-password.ts"),

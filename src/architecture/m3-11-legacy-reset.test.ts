@@ -272,6 +272,9 @@ const allowedServerModules = [
   // module (off this surface) calls.
   "@/server/session-detail/open-session-activity-proposals",
   "@/server/session-detail/session-activity-acceptance",
+  // The day's plan beside its logs, shared with the iPhone app (ADR-044): a
+  // pure join that reads nothing.
+  "@/server/today/join-day",
 ] as const;
 
 /**
