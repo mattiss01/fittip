@@ -29,6 +29,10 @@ server; asking Supabase would mean writing them a second time in the app.
    is unlocked and never part of a backup. The access token is kept in memory, the password
    nowhere.
 5. **Signing out of the app ends that phone's session only.** The website stays signed in.
+6. **A log is written by the website's own code.** `POST /api/v1/log` takes the same fields
+   as the website's form and both run `save-log.ts`, so a log means the same wherever it was
+   typed. When no answer came back, the app sends the same log again and says how long ago it
+   first tried; the server looks for that log before it writes one, so it is never there twice.
 
 ## Consequences
 
