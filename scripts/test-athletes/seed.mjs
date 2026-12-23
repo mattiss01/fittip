@@ -690,10 +690,11 @@ async function deleteAccount({ id, email }) {
   for (const user of users.filter((u) => u.email === email || u.id === id)) {
     // Deleting the auth user alone fails: a log restricts the deletion of its
     // planned session, and plan, saved-session and log activities hold their
-    // library entry with no action. Logs and plans go first, then the rest
-    // cascades from the user.
+    // library entry with no action. A decided coach plan holds the change it
+    // made. Those go first, then the rest cascades from the user.
     psql(
       `begin;
+       delete from public.plan_proposal_decisions where user_id = ${sql(user.id)};
        delete from public.completions where user_id = ${sql(user.id)};
        delete from public.rolling_plans where user_id = ${sql(user.id)};
        delete from public.saved_sessions where user_id = ${sql(user.id)};
