@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthError, SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 import {
@@ -20,6 +20,8 @@ export class VerifiedUserAccessError extends Error {
   constructor(
     readonly policy: RuntimePolicy,
     readonly reason: "anonymous" | "not-owner",
+    /** What Auth answered, which may be that it could not be reached. */
+    readonly authError: AuthError | null = null,
   ) {
     super("A permitted FitTip user is required.");
     this.name = "VerifiedUserAccessError";
@@ -34,7 +36,7 @@ export async function requireAllowedVerifiedUser(
   const userId = data?.claims.sub;
 
   if (error || typeof userId !== "string" || userId.length === 0) {
-    throw new VerifiedUserAccessError(policy, "anonymous");
+    throw new VerifiedUserAccessError(policy, "anonymous", error);
   }
 
   if (!isAllowedVerifiedUser(policy, userId)) {

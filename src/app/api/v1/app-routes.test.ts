@@ -206,6 +206,35 @@ describe("renewing the app's session", () => {
     await expectRefusal(await ask(), 503, "unavailable");
   });
 
+  it("keeps a session it renewed when Auth cannot then be asked", async () => {
+    mocks.auth.getClaims.mockResolvedValue({
+      data: null,
+      error: new AuthError("down", 503),
+    });
+    await expectRefusal(
+      await refresh.POST(
+        request("session/refresh", { body: { refreshToken: "r" } }),
+      ),
+      503,
+      "unavailable",
+    );
+    expect(mocks.auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not end a session over a refusal that is not about it", async () => {
+    mocks.auth.refreshSession.mockResolvedValue({
+      data: { session: null },
+      error: new AuthError("Invalid API key", 401),
+    });
+    await expectRefusal(
+      await refresh.POST(
+        request("session/refresh", { body: { refreshToken: "r" } }),
+      ),
+      503,
+      "unavailable",
+    );
+  });
+
   it("does not renew someone no longer admitted", async () => {
     admitSomeoneElse();
     await expectRefusal(
@@ -243,6 +272,21 @@ describe("the app's signed-in addresses", () => {
     admitSomeoneElse();
     await expectRefusal(await today.GET(request("today")), 401, "session");
   });
+
+  it.each([undefined, 0, 503])(
+    "does not blame the token when Auth is out of reach: %s",
+    async (status) => {
+      mocks.auth.getClaims.mockResolvedValue({
+        data: null,
+        error: new AuthError("down", status),
+      });
+      await expectRefusal(
+        await today.GET(request("today")),
+        503,
+        "unavailable",
+      );
+    },
+  );
 
   it("shows no training before the Terms and the health consent", async () => {
     mocks.accepted.mockResolvedValue(false);

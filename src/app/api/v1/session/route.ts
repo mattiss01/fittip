@@ -25,7 +25,8 @@ export async function POST(request: Request) {
     } catch (failure) {
       await client.auth.signOut({ scope: "local" });
       return refuse(
-        failure instanceof VerifiedUserAccessError
+        failure instanceof VerifiedUserAccessError &&
+          failure.reason === "not-owner"
           ? "credentials"
           : "unavailable",
       );

@@ -6,6 +6,7 @@ import {
   VerifiedUserAccessError,
 } from "@/lib/auth/verified-user";
 import { createAppUserClient } from "@/lib/supabase/app-user-client";
+import { isRefusal } from "./session/session-answer";
 
 /**
  * Every refusal the iPhone app is told apart, and nothing more: no message
@@ -66,8 +67,12 @@ export async function forAppUser(
     try {
       userId = await requireAllowedVerifiedUser(client);
     } catch (error) {
-      if (error instanceof VerifiedUserAccessError) return refuse("session");
-      throw error;
+      if (!(error instanceof VerifiedUserAccessError)) throw error;
+      return refuse(
+        error.authError !== null && !isRefusal(error.authError)
+          ? "unavailable"
+          : "session",
+      );
     }
     if (!beforeTerms && !(await hasAcceptedTerms(client, userId))) {
       return refuse("terms");

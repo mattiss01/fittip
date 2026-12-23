@@ -4,7 +4,7 @@ import {
 } from "@/lib/auth/verified-user";
 import { createAppAuthClient } from "@/lib/supabase/app-user-client";
 import { readBody, refuse } from "../../respond";
-import { isRefusal, sessionAnswer } from "../session-answer";
+import { isEnded, sessionAnswer } from "../session-answer";
 
 /**
  * Renews the app's session. Someone no longer admitted is not renewed, and
@@ -20,12 +20,19 @@ export async function POST(request: Request) {
     const { data, error } = await client.auth.refreshSession({
       refresh_token: body.refreshToken,
     });
-    if (error) return refuse(isRefusal(error) ? "session" : "unavailable");
-    if (data.session === null) return refuse("session");
+    if (error) return refuse(isEnded(error) ? "session" : "unavailable");
+    if (data.session === null) return refuse("unavailable");
     try {
       await requireAllowedVerifiedUser(client);
     } catch (failure) {
-      if (!(failure instanceof VerifiedUserAccessError)) throw failure;
+      // The session was renewed a moment ago, so anything but "not admitted"
+      // is Auth out of reach, which ends nothing.
+      if (
+        !(failure instanceof VerifiedUserAccessError) ||
+        failure.reason !== "not-owner"
+      ) {
+        throw failure;
+      }
       await client.auth.signOut({ scope: "local" });
       return refuse("session");
     }
