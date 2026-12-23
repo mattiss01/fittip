@@ -55,5 +55,10 @@ server; asking Supabase would mean writing them a second time in the app.
   FitTip's server, as it already is for the website.
 - What a server action answers is now also what the app reads. Renaming a status or a form
   field breaks an app that is already installed.
+- The app carries the coach notice itself. Agreeing names the version it showed and is refused
+  when the text has changed since, so a new notice needs an app update before anyone can agree
+  in the app; declining always works.
+- The app's token cannot be renewed while the coach answers, so asking the coach needs one with
+  four minutes left; otherwise the app renews it first, before anything is spent.
 - A reset link opens the website, where the new password is chosen; the app only asks for the
   mail.
